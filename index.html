@@ -1,0 +1,4299 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Feed The Fish</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&display=swap');
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: radial-gradient(circle at center, #1a237e 0%, #000000 100%);
+            font-family: 'Outfit', sans-serif;
+            color: white;
+            user-select: none;
+            touch-action: none;
+            /* Disable panning/zooming on mobile */
+            -webkit-user-select: none;
+        }
+
+        /* The original body rule was replaced. The following lines are remnants from the instruction's context and should not be here. */
+        /*    font-family: 'Outfit', sans-serif; */
+        /*    color: white; */
+        /*    user-select: none; */
+        /*} */
+
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        /* --- GLASSMORPHISM SHOP --- */
+        #shopContainer {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 12px;
+            padding: 12px 20px;
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border-radius: 24px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+            z-index: 100;
+        }
+
+        .shop-btn {
+            position: relative;
+            width: 70px;
+            height: 70px;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            background: rgba(255, 255, 255, 0.05);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: visible;
+        }
+
+        .shop-btn:hover:not(:disabled) {
+            transform: translateY(-4px);
+            background: rgba(255, 255, 255, 0.15);
+            border-color: rgba(255, 255, 255, 0.6);
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2), 0 0 15px rgba(255, 255, 255, 0.1);
+        }
+
+        .shop-btn:active:not(:disabled) {
+            transform: scale(0.95);
+        }
+
+        .shop-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            filter: grayscale(0.8);
+        }
+
+        .shop-icon-canvas {
+            width: 50px;
+            height: 35px;
+            margin-bottom: 4px;
+            pointer-events: none;
+        }
+
+        .shop-price {
+            font-size: 12px;
+            font-weight: 700;
+            color: #ffd700;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+            letter-spacing: 0.5px;
+        }
+
+        /* TOOLTIP */
+        /* TOOLTIP (GLOBAL FIXED) */
+        .shop-tooltip {
+            position: fixed;
+            /* Fixed to break out of Shop overflow */
+            top: 0;
+            left: 0;
+            /* Positioned via JS */
+
+            background: rgba(0, 0, 0, 0.9);
+            color: white;
+            padding: 10px;
+            border-radius: 8px;
+            width: 180px;
+            text-align: center;
+            font-size: 12px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            z-index: 2000;
+            /* Above everything */
+
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+
+            transform: translateX(-50%);
+        }
+
+        .shop-tooltip.show {
+            opacity: 1;
+        }
+
+        /* --- GAME OVER MODAL --- */
+        #gameOver {
+            display: none;
+            /* Flex when active */
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.6);
+            /* Darker backdrop */
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            z-index: 1000;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .game-over-content {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 40px;
+            border-radius: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            max-width: 500px;
+            width: 90%;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+            }
+
+            to {
+                opacity: 1;
+            }
+        }
+
+        #gameOver h1 {
+            font-size: 4rem;
+            color: #ff6b6b;
+            margin: 0 0 20px 0;
+            text-shadow: 0 0 20px rgba(255, 107, 107, 0.5);
+            font-weight: 700;
+            letter-spacing: -2px;
+        }
+
+        #gameOver p {
+            font-size: 1.5rem;
+            color: #b0bec5;
+            margin-bottom: 40px;
+        }
+
+        #restartButton {
+            padding: 16px 48px;
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: white;
+            background: linear-gradient(135deg, #43a047, #2e7d32);
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 10px 30px rgba(76, 175, 80, 0.3);
+            transition: transform 0.2s, box-shadow 0.2s;
+            font-family: inherit;
+            margin-top: 30px;
+            /* Fix overlap with text */
+        }
+
+        #restartButton:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 15px 40px rgba(76, 175, 80, 0.4);
+        }
+
+        #restartButton:active {
+            transform: translateY(1px);
+        }
+
+        #hudContainer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            /* Center aligned */
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        #shopContainer {
+            display: flex;
+            gap: 12px;
+            pointer-events: auto;
+        }
+
+        .hud-panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            padding: 10px 20px;
+            border-radius: 50px;
+            display: flex;
+            gap: 20px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            color: white;
+            font-weight: 700;
+            font-size: 18px;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .hud-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .hud-label {
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .hud-value {
+            color: #ffd700;
+            font-size: 20px;
+            transition: color 0.2s, transform 0.1s;
+        }
+
+        /* Cursor states for game canvas */
+        #gameCanvas {
+            cursor: default;
+        }
+
+        /* Mobile Responsive Fixes */
+        @media (max-width: 768px) {
+            #hudContainer {
+                top: auto !important;
+                bottom: 10px !important;
+                left: 10px !important;
+                right: 10px !important;
+                height: auto;
+                flex-direction: row;
+                align-items: flex-end;
+                pointer-events: none;
+                z-index: 200;
+            }
+
+            .hud-panel {
+                transform: none;
+                font-size: 14px;
+                padding: 8px 15px;
+                margin-bottom: 0;
+                pointer-events: auto;
+                white-space: nowrap;
+                background: rgba(0, 0, 0, 0.5);
+                /* This is the black shape! */
+            }
+
+            .hud-value {
+                font-size: 16px;
+            }
+
+            /* Adjustment to avoid Shop Overlap on Mobile */
+            /* Adjustment to avoid Shop Overlap on Mobile */
+            #comboContainer {
+                top: 140px;
+                /* definitely below shop */
+                left: 50%;
+                transform: translateX(-50%) scale(0.9);
+                transform-origin: top center;
+                z-index: 202;
+
+                /* Minimal Mobile Style: No Box, Just Text */
+                background: transparent !important;
+                border: none !important;
+                box-shadow: none !important;
+            }
+
+            #comboContainer h2 {
+                /* Make text pop since background is gone */
+                text-shadow: 2px 2px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+                font-size: 24px;
+                /* Slightly larger */
+            }
+
+            #shopContainer {
+                /* Shop on Top, Horizontally Scrollable */
+                position: fixed;
+                top: 10px;
+                left: 0;
+                width: 100%;
+                right: auto;
+                bottom: auto;
+                z-index: 201;
+                /* Ensure On Top */
+
+                justify-content: flex-start;
+                align-items: center;
+                gap: 10px;
+                padding: 10px;
+
+                /* GLASSMORPHISM BACKGROUND */
+                background: rgba(0, 0, 0, 0.2);
+                backdrop-filter: blur(8px);
+                -webkit-backdrop-filter: blur(8px);
+
+                box-sizing: border-box;
+
+                /* STRICT HORIZONTAL SCROLL */
+                overflow-x: auto;
+                overflow-y: hidden;
+                overscroll-behavior-y: none;
+
+                /* HIDE SCROLLBARS */
+                scrollbar-width: none;
+                -ms-overflow-style: none;
+
+                /* SCROLL SNAP (JUICE) */
+                scroll-snap-type: x mandatory;
+                scroll-behavior: smooth;
+                padding-right: 20px;
+
+                -webkit-overflow-scrolling: touch;
+
+                /* Remove Tap Highlight */
+                -webkit-tap-highlight-color: transparent;
+
+                pointer-events: auto;
+                transform: none;
+
+                /* Visual Cue: Fade right edge */
+                mask-image: linear-gradient(to right, black 85%, transparent 100%);
+                -webkit-mask-image: linear-gradient(to right, black 85%, transparent 100%);
+            }
+
+            #shopContainer::-webkit-scrollbar {
+                display: none;
+            }
+
+            /* BOUNCING SCROLL ARROW */
+            #scrollCue {
+                position: fixed;
+                top: 35px;
+                right: 10px;
+                color: #fff;
+                font-size: 24px;
+                animation: bounceRight 1.5s infinite;
+                z-index: 1001;
+                pointer-events: none;
+                text-shadow: 0 0 5px #000;
+                opacity: 0.8;
+                display: block;
+            }
+
+            .shop-btn {
+                width: 60px;
+                height: 60px;
+                flex-shrink: 0;
+                margin-bottom: 0;
+                border: none;
+
+                /* SNAP ALIGNMENT */
+                scroll-snap-align: center;
+                transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+
+                /* Remove default outline/highlight */
+                outline: none;
+                -webkit-tap-highlight-color: transparent;
+            }
+
+            .shop-btn:active {
+                transform: scale(0.9);
+            }
+
+            .shop-price {
+                font-size: 11px;
+            }
+
+            .shop-icon-canvas {
+                width: 45px;
+                height: 35px;
+            }
+
+            #gameOver h1 {
+                font-size: 2rem;
+            }
+
+            .game-over-content {
+                width: 90%;
+                padding: 15px;
+            }
+        }
+
+        /* Desktop ScrollCue Hide (Moved Outside) */
+        @media (min-width: 769px) {
+            #scrollCue {
+                display: none !important;
+            }
+        }
+
+        @keyframes bounceRight {
+
+            0%,
+            100% {
+                transform: translateX(0);
+            }
+
+            50% {
+                transform: translateX(10px);
+            }
+        }
+
+        #gameCanvas.cursor-pointer {
+            cursor: pointer;
+        }
+
+        #gameCanvas.cursor-crosshair {
+            cursor: crosshair;
+        }
+
+        /* --- SHOP ICONS (NO EMOJIS) --- */
+        /* We will use the canvas icons we already draw for shop logic, 
+           or CSS/SVG. The user said NO EMOJIS.
+           Our Shop generation code uses canvas for icons, BUT the previous code actually 
+           put Emojis in the `icon` property of SHOP_ITEMS.
+           I need to make sure the Shop UI generation uses the Visuals, NOT the emojis.
+        */
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            width: 100%;
+            margin-bottom: 20px;
+            text-align: left;
+        }
+
+        .stat-card {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 15px;
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: #fff;
+            margin-top: 5px;
+        }
+
+        .stat-name {
+            font-size: 12px;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, 0.6);
+            letter-spacing: 1px;
+        }
+    </style>
+    <!-- FontAwesome for Icons (Optional, but using CDN makes it easy to replace emojis) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+
+<body>
+    <div id="gameContainer">
+        <!-- Scroll Cue Arrow for Mobile -->
+        <div id="scrollCue"><i class="fas fa-chevron-right"></i></div>
+
+        <!-- New HUD Structure -->
+        <div id="hudContainer">
+            <div class="hud-panel">
+                <div class="hud-item">
+                    <i class="fas fa-coins" style="color: #ffd700;"></i>
+                    <span id="hudMoney" class="hud-value">0</span>
+                </div>
+            </div>
+
+            <!-- Center Shop is absolutely positioned separately in CSS #shopContainer -->
+
+            <div class="hud-panel">
+                <div class="hud-item">
+                    <i class="fas fa-fish" style="color: #4ecdc4;"></i>
+                    <span id="hudFish" class="hud-value">0</span>
+                </div>
+                <div class="hud-item" title="Sea Monsters Defeated">
+                    <i class="fas fa-skull-crossbones" style="color: #ff6b6b;"></i>
+                    <span id="hudKills" class="hud-value">0</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="shopContainer"></div>
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Global Tooltip Element -->
+        <div id="globalTooltip" class="shop-tooltip"></div>
+    </div>
+
+    <div id="gameOver">
+        <div class="game-over-content">
+            <h1 id="gameOverTitle">Game Over!</h1>
+            <div id="gameOverText"></div>
+            <button id="restartButton">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const shopContainer = document.getElementById('shopContainer');
+        const gameOverDiv = document.getElementById('gameOver');
+        const gameOverTitle = document.getElementById('gameOverTitle');
+        const gameOverText = document.getElementById('gameOverText');
+        const restartButton = document.getElementById('restartButton');
+
+        // HUD Elements
+        const uiMoney = document.getElementById('hudMoney');
+        const uiFish = document.getElementById('hudFish');
+        const uiKills = document.getElementById('hudKills');
+
+
+        // Dynamic canvas sizing (Moved to after variable declarations)
+
+        // Optimization: Spatial Grid for collision detection
+        class SpatialGrid {
+            constructor(width, height, cellSize) {
+                this.width = width;
+                this.height = height;
+                this.cellSize = cellSize;
+                this.cols = Math.ceil(width / cellSize);
+                this.rows = Math.ceil(height / cellSize);
+                this.cells = new Array(this.cols * this.rows).fill(null).map(() => []);
+            }
+
+            clear() {
+                for (let i = 0; i < this.cells.length; i++) {
+                    this.cells[i].length = 0;
+                }
+            }
+
+            // Get cell index from coordinates
+            getIndex(x, y) {
+                const col = Math.floor(x / this.cellSize);
+                const row = Math.floor(y / this.cellSize);
+                if (col < 0 || col >= this.cols || row < 0 || row >= this.rows) return -1;
+                return row * this.cols + col;
+            }
+
+            insert(entity) {
+                const index = this.getIndex(entity.x, entity.y);
+                if (index !== -1) {
+                    this.cells[index].push(entity);
+                }
+            }
+
+            // Retrieve entities in the same cell and neighbors (3x3 area)
+            retrieve(entity) {
+                const col = Math.floor(entity.x / this.cellSize);
+                const row = Math.floor(entity.y / this.cellSize);
+                const results = [];
+
+                for (let i = -1; i <= 1; i++) {
+                    for (let j = -1; j <= 1; j++) {
+                        const checkCol = col + i;
+                        const checkRow = row + j;
+
+                        if (checkCol >= 0 && checkCol < this.cols && checkRow >= 0 && checkRow < this.rows) {
+                            const index = checkRow * this.cols + checkCol;
+                            const cell = this.cells[index];
+                            for (let k = 0; k < cell.length; k++) {
+                                results.push(cell[k]);
+                            }
+                        }
+                    }
+                }
+                return results;
+            }
+        }
+
+        // Initialize Grid (Cell size 100 seems reasonable for entity sizes ~30-50)
+        let gameGrid = new SpatialGrid(window.innerWidth, window.innerHeight, 100);
+
+        const CONFIG = {
+            INITIAL_MONEY: 200,
+            FOOD_COST: 5,
+
+            // Extracted Magic Numbers
+            FLOOR_Y_OFFSET: 80,          // CANVAS_HEIGHT - this = floor level
+            WALL_MARGIN: 50,             // Distance from edges for fish turns
+            UI_TOP_MARGIN: 80,           // Top area reserved for UI
+            COIN_PICKUP_RADIUS: 25,      // Coin click detection radius
+            FISH_EAT_RADIUS: 20,         // Food eating detection radius
+            ALIEN_HIT_RADIUS: 30,        // Alien click detection radius
+            SNAIL_COLLECT_RADIUS: 20,    // Snail coin collection radius
+
+            FISH: {
+                GUPPY: {
+                    PRICE: 100,
+                    TIMING: {
+                        STAGE1: { HUNGRY: 5, STARVING: 10, DEATH: 15 },
+                        STAGE2: { HUNGRY: 7, STARVING: 14, DEATH: 21 },
+                        STAGE3: { HUNGRY: 9, STARVING: 18, DEATH: 27 }
+                    },
+                    DROP_RATE: 0.0025,
+                    MEALS_PER_STAGE: 5,
+                },
+                CARNIVORE: {
+                    PRICE: 1000,
+                    HUNT_THRESHOLD: 30,
+                    TIMING: { HUNGRY: 10, STARVING: 20, DEATH: 30 },
+                    DROP_VALUE_DIAMOND: 200
+                },
+            },
+
+            ALIEN: {
+                HEALTH: 100, // Was 3 (killed instantly)
+                SPAWN_CHANCE_BASE: 0.002,      // Base spawn chance
+                SPAWN_CHANCE_INCREASE: 0.0002, // Increase per minute
+                SPAWN_CHANCE_MAX: 0.008,       // Maximum spawn chance
+                MIN_TIME_BETWEEN: 8000,        // ms
+                MIN_TIME_DECREASE: 500,        // Decrease min time by this per minute
+                MIN_TIME_FLOOR: 3000,          // Minimum time between aliens (floor)
+                INITIAL_DELAY: 1800            // frames (~30s)
+            },
+
+            GAME: {
+                COMBO_TIMEOUT: 1000,
+                COMBO_MULTIPLIER_MAX: 5,       // Max combo multiplier (x5)
+                CANVAS_BG_TOP: '#1a1a2e',
+                CANVAS_BG_BOT: '#16213e'
+            },
+
+            ITEMS: {
+                FOOD_UPGRADE_1_PRICE: 200,
+                SNAIL_PRICE: 500,
+                WEAPON_PRICE: 2000,
+                EGG_PRICES: [5000, 15000, 50000]
+            },
+            WEAPON: {
+                DAMAGE: [1, 3]
+            }
+        };
+
+        let CANVAS_WIDTH = canvas.width;
+        let CANVAS_HEIGHT = canvas.height;
+
+        let gameState = 'playing';
+        let money = CONFIG.INITIAL_MONEY;
+        let totalMoneyEarned = 0;
+
+        // Day/Night Cycle State
+        let gameTime = 30; // Start briefly into day
+        const CYCLE_DURATION = 300; // 5 minutes cycle for visible feedback
+        let currentCyclePhase = 'day';
+        let glowIntensity = 0; // 0.0 (off) to 1.0 (full night)
+
+        let food = [];
+        let fish = [
+            { id: 1, x: window.innerWidth / 2, y: window.innerHeight / 2, vx: 1, hungry: 0, stage: 1, growthProgress: 0, type: 'guppy' }
+        ];
+
+        let coins = [];
+        let aliens = [];
+        let particles = [];
+        let coinParticles = [];
+        let fishDeathEffects = [];
+        let growthFlashes = [];
+        let ghostFish = []; // Floating ghost fish when they die
+        let coinPopups = [];
+        let clickRipples = []; // Visual feedback for clicking to drop food
+        let surfaceRipples = []; // === ENHANCED: Water surface ripples when food drops ===
+        let waveTime = 0;
+        let kills = 0;
+        let gameStartTime = Date.now();
+        let lastTimestamp = 0;
+        let lastAlienSpawn = 0;
+        let screenShake = 0;
+        let animationTime = 0;
+        let coinCombo = 0;
+        let lastCoinCollectionTime = 0;
+        let displayMoney = CONFIG.INITIAL_MONEY; // For count-up animation
+        let alienWarnings = []; // Pending alien spawn warnings
+        let currentCursor = 'default'; // Track cursor state
+        let panicUntil = 0; // Timestamp when panic ends (fish flee when friend is eaten)
+
+        // Shop Configuration (No Emojis)
+        const SHOP_ITEMS = [
+            { id: 'guppy', name: 'Guppy', price: CONFIG.FISH.GUPPY.PRICE, type: 'fish', icon: 'fa-fish', description: 'Small fish. Eats food, drops coins.', locked: false, unlockHint: '' },
+            { id: 'food', name: 'Better Food', price: CONFIG.ITEMS.FOOD_UPGRADE_1_PRICE, type: 'upgrade', icon: 'fa-burger', description: 'Nutritious food makes fish grow faster.', locked: false, unlockHint: '' },
+            { id: 'carnivore', name: 'Carnivore', price: CONFIG.FISH.CARNIVORE.PRICE, type: 'fish', icon: 'fa-dragon', description: 'Hunter fish. Eats Guppies, drops DIAMONDS.', locked: true, unlockHint: 'Have 2 Guppies & earn $500' },
+            { id: 'snail', name: 'Snail', price: CONFIG.ITEMS.SNAIL_PRICE, type: 'pet', icon: 'fa-worm', description: 'Crawls on bottom and collects coins.', locked: true, unlockHint: 'Earn $2,000 total' },
+            { id: 'weapon', name: 'Laser', price: CONFIG.ITEMS.WEAPON_PRICE, type: 'upgrade', icon: 'fa-crosshairs', description: 'Powerful laser to zap Sea Monsters.', locked: true, unlockHint: 'Kill 1 alien & earn $3,000' },
+            { id: 'egg', name: 'Egg Piece', price: CONFIG.ITEMS.EGG_PRICES[0], type: 'egg', icon: 'fa-egg', description: 'Buy 3 pieces to finish the level!', locked: false, unlockHint: '' }
+        ];
+
+        // Game State - Upgrades & Pets
+        let foodLevel = 1;
+        let weaponLevel = 0; // 0 = Normal click, 1 = Laser
+        let eggPieces = 0; // 0 to 3
+        let hasSnail = false;
+        let snail = null; // Object {x, y, vx}
+
+        // Aquarium decorations (static elements)
+        let decorations = [];
+
+        // Cached gradients for performance
+        let cachedGradients = {
+            water: null,
+            floor: null,
+            height: 0  // Track height to invalidate cache on resize
+        };
+
+        // Off-screen canvas for static floor rendering
+        let floorCanvas = document.createElement('canvas');
+        let floorCtx = floorCanvas.getContext('2d');
+
+        // Initialize decorations (realistically placed along bottom)
+        function cacheFloor(width, height) {
+            floorCanvas.width = width;
+            floorCanvas.height = height;
+
+            const floorBaseY = height - CONFIG.FLOOR_Y_OFFSET;
+
+            // Helper for wavy sand dunes
+            const drawSandLayer = (yOffset, color, amplitude, frequency, phase) => {
+                floorCtx.fillStyle = color;
+                floorCtx.beginPath();
+                floorCtx.moveTo(0, height);
+                for (let x = 0; x <= width; x += 10) {
+                    const y = floorBaseY + yOffset + Math.sin(x * frequency + phase) * amplitude;
+                    floorCtx.lineTo(x, y);
+                }
+                floorCtx.lineTo(width, height);
+                floorCtx.fill();
+            };
+
+            // Layer 1: Back (Darkest)
+            drawSandLayer(10, '#a1887f', 15, 0.005, 0);
+
+            // Layer 2: Mid
+            drawSandLayer(30, '#bcaaa4', 10, 0.01, 2);
+
+            // Layer 3: Front (Main Floor)
+            drawSandLayer(50, '#d7ccc8', 5, 0.015, 4);
+
+            // Texture / Sand Grains
+            floorCtx.fillStyle = 'rgba(62, 39, 35, 0.05)';
+            for (let i = 0; i < 300; i++) {
+                // Random deterministic noise based on index to avoid flicker
+                const rx = (i * 13271) % width;
+                const ry = floorBaseY + 50 + (i * 293) % 80;
+                const rSize = (i % 3) + 1;
+                floorCtx.beginPath();
+                floorCtx.arc(rx, ry, rSize, 0, Math.PI * 2);
+                floorCtx.fill();
+            }
+        }
+
+        function initializeDecorations() {
+            decorations = [];
+
+            // 1. Seaweed Clusters (Background layer)
+            for (let i = 0; i < 8; i++) {
+                decorations.push({
+                    type: 'seaweed',
+                    x: Math.random() * CANVAS_WIDTH,
+                    y: CANVAS_HEIGHT,
+                    height: 100 + Math.random() * 150,
+                    segments: 10,
+                    swayOffset: Math.random() * Math.PI * 2,
+                    color: i % 2 === 0 ? '#43a047' : '#66bb6a', // Green variations
+                    width: 5 + Math.random() * 5
+                });
+            }
+
+            // 2. Rock Formations (Bottom)
+            for (let i = 0; i < 5; i++) {
+                const width = 60 + Math.random() * 80;
+                const height = 40 + Math.random() * 60;
+                decorations.push({
+                    type: 'rock',
+                    x: Math.random() * CANVAS_WIDTH,
+                    y: CANVAS_HEIGHT,
+                    width: width,
+                    height: height,
+                    color: '#607d8b',
+                    points: [] // Generated in draw or pre-calc? Let's pre-calc meaningful jagged shapes
+                });
+            }
+
+            // 3. Bubble Vents (produce bubble columns)
+            for (let i = 0; i < 3; i++) {
+                decorations.push({
+                    type: 'vent',
+                    x: 100 + Math.random() * (CANVAS_WIDTH - 200),
+                    y: CANVAS_HEIGHT,
+                    bubbles: []
+                });
+            }
+        }
+
+        // Dynamic canvas sizing
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            CANVAS_WIDTH = canvas.width;
+            CANVAS_HEIGHT = canvas.height;
+            cachedGradients.height = canvas.height;
+            cacheFloor(canvas.width, canvas.height); // Re-cache floor on resize
+        }
+
+        // Initial setup
+        resizeCanvas();
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            initializeDecorations();
+            gameGrid = new SpatialGrid(canvas.width, canvas.height, 100);
+        });
+
+        // Initialize game
+        initializeDecorations();
+        // Helper functions for color manipulation
+        function lightenColor(color, percent) {
+            const num = parseInt(color.replace("#", ""), 16);
+            const amt = Math.round(2.55 * percent);
+            const R = Math.min(255, (num >> 16) + amt);
+            const G = Math.min(255, (num >> 8 & 0x00FF) + amt);
+            const B = Math.min(255, (num & 0x0000FF) + amt);
+            return "#" + (0x1000000 + R * 0x10000 + G * 0x100 + B).toString(16).slice(1);
+        }
+
+        function darkenColor(color, percent) {
+            const num = parseInt(color.replace("#", ""), 16);
+            const amt = Math.round(2.55 * percent);
+            const R = Math.max(0, (num >> 16) - amt);
+            const G = Math.max(0, (num >> 8 & 0x00FF) - amt);
+            const B = Math.max(0, (num & 0x0000FF) - amt);
+            return "#" + (0x1000000 + R * 0x10000 + G * 0x100 + B).toString(16).slice(1);
+        }
+
+        const SoundManager = {
+            ctx: new (window.AudioContext || window.webkitAudioContext)(),
+            muted: false,
+
+            playTone: function (freq, type, duration, vol = 0.1) {
+                if (this.muted) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+                gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + duration);
+            },
+
+            playPop: function () {
+                // High pitch sine for bubble/feed
+                this.playTone(600 + Math.random() * 200, 'sine', 0.1, 0.05);
+            },
+
+            playCoin: function (pitch = 1.0) {
+                if (this.muted) return;
+                const now = this.ctx.currentTime;
+
+                // Musical Chime (Pleasant Bell)
+                // 1. Fundamental
+                const osc1 = this.ctx.createOscillator();
+                const gain1 = this.ctx.createGain();
+                osc1.type = 'sine';
+                osc1.frequency.setValueAtTime(1046.50 * pitch, now); // C6
+
+                gain1.gain.setValueAtTime(0.08, now);
+                gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.6); // Long smooth tail
+
+                osc1.connect(gain1);
+                gain1.connect(this.ctx.destination);
+                osc1.start();
+                osc1.stop(now + 0.6);
+
+                // 2. Harmonic (Octave) helps it cut through mix gently
+                const osc2 = this.ctx.createOscillator();
+                const gain2 = this.ctx.createGain();
+                osc2.type = 'sine';
+                osc2.frequency.setValueAtTime(2093.00 * pitch, now); // C7
+
+                gain2.gain.setValueAtTime(0.04, now);
+                gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+
+                osc2.connect(gain2);
+                gain2.connect(this.ctx.destination);
+                osc2.start();
+                osc2.stop(now + 0.4);
+            },
+
+            playCombo: function (combo) {
+                // Ascending pitch for combos (1..5)
+                const pitch = 1.0 + (combo - 1) * 0.2;
+                this.playCoin(pitch);
+            },
+
+            playLaser: function () {
+                if (this.muted) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(800, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(100, this.ctx.currentTime + 0.2);
+                gain.gain.setValueAtTime(0.05, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.2);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.2);
+            },
+
+            playSpawn: function () {
+                if (this.muted) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.linearRampToValueAtTime(300, this.ctx.currentTime + 1.0);
+                gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 1.0);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 1.0);
+            },
+
+            playAlienHit: function () {
+                if (this.muted) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(50, this.ctx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.1);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.1);
+            },
+
+
+            playWin: function () {
+                // Victory Fanfare
+                const now = this.ctx.currentTime;
+                [0, 0.2, 0.4, 0.6].forEach((t, i) => {
+                    this.playTone(500 + i * 100, 'square', 0.3, 0.1);
+                });
+                setTimeout(() => this.playTone(800, 'square', 1.0, 0.1), 800);
+            },
+
+            // Background Ambience
+            ambienceNodes: [],
+            startAmbience: function () {
+                if (this.muted || this.ambienceNodes.length > 0) return;
+
+                // User found brown noise annoying ("like wind"). 
+                // Removed continuous noise, sticking to gentle random bubbles.
+
+                this.ambienceNodes.push(true); // Marker to prevent double start
+
+                // Occasional random bubbles
+                this.bubbleInterval = setInterval(() => {
+                    if (Math.random() < 0.4 && !this.muted) {
+                        // Varied, gentle bubble pops
+                        const freq = 300 + Math.random() * 500;
+                        const duration = 0.05 + Math.random() * 0.1;
+                        this.playTone(freq, 'sine', duration, 0.05);
+                    }
+                }, 1500); // Slightly more frequent
+            }
+        };
+
+        const Render = {
+            fish: (ctx, f, time) => {
+                ctx.save();
+                ctx.translate(f.x, f.y);
+                if (f.vx < 0) ctx.scale(-1, 1);
+
+                // Bioluminescence (Night Mode) - Smooth Transition
+                if (glowIntensity > 0) {
+                    ctx.shadowBlur = 20 * glowIntensity;
+                    const alpha = glowIntensity;
+                    if (f.type === 'carnivore') {
+                        ctx.shadowColor = `rgba(224, 64, 251, ${alpha})`; // Purple neon
+                    } else if (f.stage >= 3) {
+                        ctx.shadowColor = `rgba(255, 215, 0, ${alpha})`; // Gold glow
+                    } else {
+                        ctx.shadowColor = `rgba(255, 145, 0, ${alpha})`; // Orange glow
+                    }
+                }
+
+                // STARVATION VISUAL: Turn Greenish/Sick if starving
+                // User requested this specifically.
+                if (f.starving) {
+                    ctx.filter = 'hue-rotate(90deg) brightness(0.8) grayscale(0.2)';
+                }
+
+                // Dynamic Floor Shadow
+                const floorY = CANVAS_HEIGHT - 60; // Rough floor level
+                const distToFloor = floorY - f.y;
+
+                if (distToFloor > 0 && distToFloor < 150) { // Only visible if near ground (within 150px)
+                    const alpha = 0.3 * (1 - distToFloor / 150); // Fade out as it goes higher
+                    const shadowScale = 1.0 - (distToFloor / 300); // Slightly smaller/diffused? 
+                    // Actually shadows often get diffuse (larger) but fainter. Let's keep size simple or slightly smaller.
+
+                    ctx.fillStyle = `rgba(0,0,0,${alpha})`;
+                    ctx.beginPath();
+                    // Draw at (0, distToFloor) which is (f.x, floorY) absolute
+                    ctx.ellipse(0, distToFloor, 15 * shadowScale, 6 * shadowScale, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                if (f.type === 'guppy') {
+                    const scale = 0.6 + f.stage * 0.2;
+
+                    // Squash & Stretch based on velocity
+                    const speed = Math.sqrt((f.vx || 0) ** 2 + (f.vy || 0) ** 2);
+                    const stretchX = 1 + Math.min(0.2, speed * 0.1); // Stretch when moving fast
+                    const stretchY = 1 - Math.min(0.15, speed * 0.05); // Squash vertically
+
+                    // === ENHANCED: Breathing Animation ===
+                    const breathingPhase = Math.sin(time * 1.5 + f.id) * 0.03; // ±3% scale
+                    const breathingScale = 1 + breathingPhase;
+
+                    ctx.scale(scale * stretchX * breathingScale, scale * stretchY * breathingScale);
+
+                    // Body Color (Orange default)
+                    const bodyColor = '#ffab40'; // Orange
+                    const finColor = '#ff9100';
+
+                    // Body
+                    ctx.fillStyle = bodyColor;
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, 25, 15, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Tail (Animated)
+                    const tailWag = Math.sin(time * 10 + f.id) * 5;
+                    ctx.fillStyle = finColor;
+                    ctx.beginPath();
+                    ctx.moveTo(-20, 0);
+                    ctx.lineTo(-40, -15 + tailWag);
+                    ctx.lineTo(-40, 15 + tailWag);
+                    ctx.fill();
+
+                    // Fins
+                    ctx.beginPath();
+                    ctx.moveTo(5, -12);
+                    ctx.quadraticCurveTo(10, -25, 15, -12);
+                    ctx.fill();
+
+                    // Eye
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath();
+                    ctx.arc(12, -5, 5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#000';
+                    ctx.beginPath();
+                    ctx.arc(14, -5, 2, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Scales (Stage 2+)
+                    if (f.stage >= 2) {
+                        ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+                        ctx.lineWidth = 1;
+                        ctx.beginPath();
+                        ctx.arc(-5, 0, 5, -Math.PI / 2, Math.PI / 2);
+                        ctx.stroke();
+                        ctx.beginPath();
+                        ctx.arc(5, 0, 5, -Math.PI / 2, Math.PI / 2);
+                        ctx.stroke();
+                    }
+                    // King (Stage 4)
+                    if (f.stage >= 4) {
+                        ctx.fillStyle = '#ffd700'; // Crown
+                        ctx.beginPath();
+                        ctx.moveTo(5, -15);
+                        ctx.lineTo(10, -25);
+                        ctx.lineTo(15, -15);
+                        ctx.fill();
+                    }
+
+                } else if (f.type === 'carnivore') {
+                    // --- CARNIVORE (PIRANHA - High Quality) ---
+                    const baseSize = 25;
+                    const wag = Math.sin(time * 5 + f.id) * 0.2;
+                    const finWag = Math.sin(time * 10 + f.id) * 0.4;
+
+                    // Squash & Stretch based on velocity
+                    const speed = Math.sqrt((f.vx || 0) ** 2 + (f.vy || 0) ** 2);
+                    const stretchX = 1 + Math.min(0.15, speed * 0.05);
+                    const stretchY = 1 - Math.min(0.1, speed * 0.03);
+
+                    // === ENHANCED: Breathing Animation ===
+                    const breathingPhase = Math.sin(time * 1.5 + f.id) * 0.03; // ±3% scale
+                    const breathingScale = 1 + breathingPhase;
+
+                    ctx.scale(stretchX * breathingScale, stretchY * breathingScale);
+                    const size = baseSize;
+
+                    // Colors
+                    const baseColor = '#4a0e4e'; // Deep purple
+                    const bellyColor = '#7b1fa2';
+                    const finColor = '#311b92';
+
+                    // Body Gradient
+                    const bodyGrad = ctx.createLinearGradient(-size, -size / 2, size, 0);
+                    bodyGrad.addColorStop(0, baseColor);
+                    bodyGrad.addColorStop(1, bellyColor);
+                    ctx.fillStyle = bodyGrad;
+
+                    // Body Shape (Bulky, aggressive)
+                    ctx.beginPath();
+                    ctx.moveTo(size * 0.9, 0); // Nose
+                    ctx.quadraticCurveTo(size * 0.5, -size * 1.0, -size * 0.5, -size * 0.8); // Top hump
+                    ctx.lineTo(-size * 1.1, 0); // Tail junction
+                    ctx.lineTo(-size * 0.5, size * 0.8); // Bottom belly
+
+                    if (f.hunting) {
+                        // OPEN MOUTH (Hunting)
+                        ctx.lineTo(size * 0.5, size * 1.2); // Lower jaw drops
+                        ctx.lineTo(size * 0.2, 0); // Inner mouth
+                        ctx.lineTo(size * 0.9, -size * 0.2); // Upper jaw/nose
+                    } else {
+                        // Closed Mouth
+                        ctx.quadraticCurveTo(size * 0.5, size * 1.0, size * 0.9, 0); // Jaws
+                    }
+                    ctx.fill();
+
+                    // Fin (Spiky)
+                    ctx.fillStyle = finColor;
+                    ctx.beginPath();
+                    ctx.moveTo(0, -size * 0.5);
+                    ctx.lineTo(size * 0.3, -size * 1.2 + finWag * 5);
+                    ctx.lineTo(size * 0.5, -size * 0.6);
+                    ctx.fill();
+
+                    // Tail (Forked)
+                    ctx.save();
+                    ctx.translate(-size * 1.1, 0);
+                    ctx.rotate(wag);
+                    ctx.fillStyle = finColor;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(-size * 0.6, -size * 0.6);
+                    ctx.quadraticCurveTo(-size * 0.4, 0, -size * 0.6, size * 0.6);
+                    ctx.lineTo(0, 0);
+                    ctx.fill();
+                    ctx.restore();
+
+                    // Teeth (Underbite)
+                    ctx.fillStyle = 'white';
+                    ctx.beginPath();
+                    ctx.moveTo(size * 0.5, size * 0.2);
+                    ctx.lineTo(size * 0.6, -size * 0.1);
+                    ctx.lineTo(size * 0.7, size * 0.2);
+                    ctx.moveTo(size * 0.7, size * 0.2);
+                    ctx.lineTo(size * 0.8, -size * 0.1);
+                    ctx.lineTo(size * 0.9, size * 0.2);
+                    ctx.fill();
+
+                    // Eye (Menacing)
+                    const eyeX = size * 0.5;
+                    const eyeY = -size * 0.2;
+                    ctx.fillStyle = '#fff';
+                    ctx.beginPath();
+                    ctx.arc(eyeX, eyeY, size * 0.25, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#000'; // Pupil
+                    ctx.beginPath();
+                    ctx.arc(eyeX + 1, eyeY, size * 0.08, 0, Math.PI * 2);
+                    ctx.fill();
+                    // Eyebrow
+                    ctx.strokeStyle = '#2c0430';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(eyeX - size * 0.2, eyeY - size * 0.2);
+                    ctx.lineTo(eyeX + size * 0.2, eyeY - size * 0.05);
+                    ctx.stroke();
+                }
+
+                // HUNGER INDICATOR: Floating exclamation mark above hungry fish
+                if (f.hungry || f.starving) {
+                    ctx.save();
+                    ctx.filter = 'none'; // Reset filter for indicator
+
+                    const bobOffset = Math.sin(time * 8) * 3; // Bobbing animation
+                    const indicatorY = -35 + bobOffset;
+                    const indicatorX = 0;
+
+                    // Speech bubble background
+                    ctx.fillStyle = f.starving ? 'rgba(255, 100, 100, 0.9)' : 'rgba(255, 200, 100, 0.9)';
+                    ctx.beginPath();
+                    ctx.roundRect(indicatorX - 10, indicatorY - 12, 20, 18, 4);
+                    ctx.fill();
+
+                    // Bubble pointer
+                    ctx.beginPath();
+                    ctx.moveTo(indicatorX - 4, indicatorY + 6);
+                    ctx.lineTo(indicatorX, indicatorY + 12);
+                    ctx.lineTo(indicatorX + 4, indicatorY + 6);
+                    ctx.fill();
+
+                    // Exclamation mark
+                    ctx.fillStyle = '#fff';
+                    ctx.font = 'bold 14px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('!', indicatorX, indicatorY);
+
+                    ctx.restore();
+                }
+
+                ctx.restore();
+            },
+
+            food: (ctx, f, time) => {
+                const pulse = Math.sin(time * 5 + f.id) * 0.1 + 0.9;
+                const size = 6 * pulse;
+
+                // Night Glow - Smooth Transition
+                if (glowIntensity > 0) {
+                    ctx.shadowBlur = 15 * glowIntensity;
+                    ctx.shadowColor = `rgba(255, 255, 0, ${glowIntensity})`;
+                }
+
+                // Outer Glow
+                const glow = ctx.createRadialGradient(f.x, f.y, size / 2, f.x, f.y, size * 2);
+                glow.addColorStop(0, 'rgba(255, 235, 59, 1)');
+                glow.addColorStop(1, 'rgba(255, 235, 59, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, size * 2, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Core
+                const core = ctx.createRadialGradient(f.x - size * 0.3, f.y - size * 0.3, 0, f.x, f.y, size);
+                core.addColorStop(0, '#fff');
+                core.addColorStop(0.3, '#fbc02d');
+                core.addColorStop(1, '#f57f17');
+                ctx.fillStyle = core;
+
+                ctx.beginPath();
+                ctx.arc(f.x, f.y, size, 0, Math.PI * 2);
+                ctx.fill();
+            },
+
+            coin: (ctx, c, time) => {
+                const spin = (time * 2 + c.id) % (Math.PI * 2);
+                const widthScale = Math.abs(Math.cos(spin));
+                const shimmer = Math.sin(time * 5 + c.id * 10) * 0.5 + 0.5;
+                const radius = 15;
+
+                // Spawn bounce animation (0 -> 1.2 -> 1.0)
+                let spawnScale = 1;
+                if (typeof c.spawnProgress !== 'undefined' && c.spawnProgress < 1) {
+                    const p = c.spawnProgress;
+                    // Overshoot bounce: goes to 1.3 then settles to 1.0
+                    if (p < 0.6) {
+                        spawnScale = (p / 0.6) * 1.3; // Scale up to 1.3
+                    } else {
+                        spawnScale = 1.3 - ((p - 0.6) / 0.4) * 0.3; // Settle to 1.0
+                    }
+                }
+
+                ctx.save();
+                ctx.translate(c.x, c.y);
+                ctx.scale(spawnScale, spawnScale); // Apply spawn scale
+
+                // === ENHANCED COIN EFFECTS ===
+
+                // 1. Pulsing Radial Glow (scales with combo)
+                const glowPulse = Math.sin(time * 3 + c.id) * 0.3 + 0.7; // 0.4 to 1.0
+                const comboGlowMultiplier = Math.min(3, 1 + (coinCombo - 1) * 0.3); // 1x to 3x based on combo
+                const glowRadius = radius * 2.5 * glowPulse * comboGlowMultiplier;
+
+                const tier = c.tier || 'gold';
+                let glowColor;
+                if (c.type === 'diamond') glowColor = 'rgba(0, 229, 255, 0.4)';
+                else if (tier === 'silver') glowColor = 'rgba(255, 255, 255, 0.3)';
+                else if (tier === 'bronze') glowColor = 'rgba(255, 109, 0, 0.3)';
+                else glowColor = 'rgba(255, 215, 0, 0.4)';
+
+                const glowGrad = ctx.createRadialGradient(0, 0, radius, 0, 0, glowRadius);
+                glowGrad.addColorStop(0, glowColor);
+                glowGrad.addColorStop(1, 'rgba(255, 215, 0, 0)');
+                ctx.fillStyle = glowGrad;
+                ctx.beginPath();
+                ctx.arc(0, 0, glowRadius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 2. Orbiting Sparkles (3-4 small particles)
+                const sparkleCount = 3;
+                for (let i = 0; i < sparkleCount; i++) {
+                    const angle = (time * 2 + i * (Math.PI * 2 / sparkleCount) + c.id) % (Math.PI * 2);
+                    const orbitRadius = radius * 1.3;
+                    const sx = Math.cos(angle) * orbitRadius;
+                    const sy = Math.sin(angle) * orbitRadius;
+                    const sparkleSize = 2 + Math.sin(time * 5 + i) * 0.5;
+
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                    ctx.beginPath();
+                    ctx.arc(sx, sy, sparkleSize, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Night Glow - Smooth Transition (existing)
+                if (glowIntensity > 0) {
+                    ctx.shadowBlur = 15 * glowIntensity;
+                    const alpha = glowIntensity;
+                    if (c.type === 'diamond') ctx.shadowColor = `rgba(0, 229, 255, ${alpha})`;
+                    else if (tier === 'silver') ctx.shadowColor = `rgba(255, 255, 255, ${alpha})`;
+                    else if (tier === 'bronze') ctx.shadowColor = `rgba(255, 109, 0, ${alpha})`;
+                    else ctx.shadowColor = `rgba(255, 215, 0, ${alpha})`;
+                }
+
+                if (c.type === 'diamond') {
+                    // --- DIAMOND ---
+                    const dSize = radius * 1.6;
+                    ctx.rotate(time); // Slow rotation
+
+                    // Diamond Shape
+                    ctx.beginPath();
+                    ctx.moveTo(0, -dSize);
+                    ctx.lineTo(dSize * 0.7, 0);
+                    ctx.lineTo(0, dSize);
+                    ctx.lineTo(-dSize * 0.7, 0);
+                    ctx.closePath();
+
+                    // Crystal Gradient
+                    const grad = ctx.createLinearGradient(-dSize, -dSize, dSize, dSize);
+                    grad.addColorStop(0, 'rgba(200, 240, 255, 0.9)');
+                    grad.addColorStop(0.5, 'rgba(255, 255, 255, 0.6)');
+                    grad.addColorStop(1, 'rgba(100, 200, 255, 0.8)');
+                    ctx.fillStyle = grad;
+                    ctx.fill();
+
+                    // Facets lines
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.moveTo(0, -dSize);
+                    ctx.lineTo(dSize * 0.3, -dSize * 0.3);
+                    ctx.lineTo(-dSize * 0.3, -dSize * 0.3);
+                    ctx.closePath();
+                    ctx.stroke();
+
+                    // Shine flash
+                    if (widthScale > 0.9) {
+                        ctx.fillStyle = 'white';
+                        ctx.beginPath();
+                        ctx.arc(-dSize * 0.3, -dSize * 0.3, 3, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+
+                } else {
+                    // --- COIN (Bronze / Silver / Gold) ---
+                    const tier = c.tier || 'gold';
+
+                    // 3D Spin Effect (Scale X)
+                    ctx.scale(widthScale, 1);
+
+                    // Colors based on Tier
+                    let edgeColor, c1, c2, c3;
+                    if (tier === 'bronze') {
+                        edgeColor = '#8d4e25';
+                        c1 = '#d89062'; // Bronze light
+                        c2 = '#ffccbc'; // Highlight
+                        c3 = '#5d4037'; // Dark
+                    } else if (tier === 'silver') {
+                        edgeColor = '#757575';
+                        c1 = '#e0e0e0'; // Silver light
+                        c2 = '#ffffff'; // Highlight
+                        c3 = '#616161'; // Dark
+                    } else { // Gold
+                        edgeColor = '#f57f17';
+                        c1 = '#ffd700';
+                        c2 = '#fff8e1';
+                        c3 = '#ff6f00';
+                    }
+
+                    // Outer Rim
+                    ctx.beginPath();
+                    ctx.arc(0, 0, radius, 0, Math.PI * 2);
+                    ctx.fillStyle = edgeColor;
+                    ctx.fill();
+
+                    // Inner Coin
+                    ctx.beginPath();
+                    ctx.arc(0, 0, radius * 0.85, 0, Math.PI * 2);
+                    const coinGrad = ctx.createLinearGradient(-radius, -radius, radius, radius);
+                    coinGrad.addColorStop(0, c1);
+                    coinGrad.addColorStop(0.5 + (shimmer * 0.2), c2);
+                    coinGrad.addColorStop(1, c3);
+                    ctx.fillStyle = coinGrad;
+                    ctx.fill();
+
+                    // Symbol ($)
+                    if (widthScale > 0.3) {
+                        ctx.fillStyle = edgeColor;
+                        ctx.font = 'bold 16px "Arial"';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText('$', 0, 1);
+                    }
+                }
+                ctx.restore();
+            },
+
+            alien: (ctx, a, time) => {
+                const pulse = Math.sin(time * 2 + a.id) * 0.05 + 1;
+                const tentaclePhase = time * 5;
+
+                // Damage scale - shrink as health decreases
+                const healthPercent = a.health / CONFIG.ALIEN.HEALTH;
+                const damageScale = 0.7 + healthPercent * 0.3; // 70% to 100%
+
+                ctx.save();
+                ctx.translate(a.x, a.y);
+
+                // Bioluminescence (Night Mode) - Smooth Transition
+                if (glowIntensity > 0) {
+                    ctx.shadowBlur = 20 * glowIntensity;
+                    ctx.shadowColor = `rgba(213, 0, 249, ${glowIntensity})`; // Deep purple glow
+                }
+
+                ctx.scale(pulse * damageScale, pulse * damageScale);
+
+                // Hit flash effect
+                if (a.hitFlash && a.hitFlash > 0) {
+                    ctx.filter = `brightness(${1 + a.hitFlash * 2}) saturate(${1 - a.hitFlash * 0.5})`;
+                }
+
+                // --- ALIEN (JELLY MONSTER) ---
+
+                // Tentacles (Sine waves)
+                ctx.strokeStyle = 'rgba(123, 31, 162, 0.8)'; // Purple
+                ctx.lineWidth = 6;
+                ctx.lineCap = 'round';
+
+                for (let i = -2; i <= 2; i++) {
+                    ctx.beginPath();
+                    const startX = i * 10;
+                    ctx.moveTo(startX, 10);
+
+                    // Wavy path
+                    for (let j = 0; j < 40; j += 5) {
+                        const y = 10 + j;
+                        const x = startX + Math.sin(tentaclePhase + j * 0.2 + i) * 5;
+                        ctx.lineTo(x, y);
+                    }
+                    ctx.stroke();
+                }
+
+                // Body (Semi-transparent Dome)
+                const bodyGrad = ctx.createRadialGradient(0, -10, 5, 0, 0, 40);
+                bodyGrad.addColorStop(0, 'rgba(224, 64, 251, 0.9)'); // Bright center
+                bodyGrad.addColorStop(0.6, 'rgba(123, 31, 162, 0.8)'); // Purple body
+                bodyGrad.addColorStop(1, 'rgba(74, 20, 140, 0.4)'); // Fade edge
+                ctx.fillStyle = bodyGrad;
+
+                ctx.beginPath();
+                ctx.arc(0, 0, 35, Math.PI, 0); // Top half
+                ctx.bezierCurveTo(35, 20, -35, 20, -35, 0); // Bottom curve
+                ctx.fill();
+
+                // Eyes (Glowing)
+                const eyeColor = '#00e676';
+                ctx.shadowColor = eyeColor;
+                ctx.shadowBlur = 15;
+                ctx.fillStyle = eyeColor;
+
+                // Left Eye
+                ctx.beginPath();
+                ctx.ellipse(-12, -5, 6, 8, -0.2, 0, Math.PI * 2);
+                ctx.fill();
+                // Right Eye
+                ctx.beginPath();
+                ctx.ellipse(12, -5, 6, 8, 0.2, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.shadowBlur = 0; // Reset shadow
+
+                // Brain/Veins details
+                ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, -15, 10, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.filter = 'none'; // Reset filter
+                ctx.restore();
+
+                // --- HEALTH BAR (drawn AFTER restore to not be scaled/filtered) ---
+                const barWidth = 50;
+                const barHeight = 6;
+                const barX = a.x - barWidth / 2;
+                const barY = a.y - 55 * damageScale; // Above alien head
+
+                // Background
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+                ctx.beginPath();
+                ctx.roundRect(barX - 2, barY - 2, barWidth + 4, barHeight + 4, 3);
+                ctx.fill();
+
+                // Health bar fill
+                const healthWidth = barWidth * healthPercent;
+                const healthGrad = ctx.createLinearGradient(barX, barY, barX + barWidth, barY);
+                healthGrad.addColorStop(0, '#ff5252'); // Red
+                healthGrad.addColorStop(0.5, '#ff9800'); // Orange
+                healthGrad.addColorStop(1, '#4caf50'); // Green
+                ctx.fillStyle = healthPercent > 0.6 ? '#4caf50' : healthPercent > 0.3 ? '#ff9800' : '#ff5252';
+                ctx.beginPath();
+                ctx.roundRect(barX, barY, healthWidth, barHeight, 2);
+                ctx.fill();
+
+                // Shine on health bar
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.fillRect(barX, barY, healthWidth, barHeight / 2);
+            },
+
+            snail: (ctx, s, time) => {
+                ctx.save();
+                ctx.translate(s.x, s.y);
+                if (s.vx < 0) ctx.scale(-1, 1);
+
+                // --- SNAIL ---
+
+                // Shadow on floor (smaller and more transparent for ground-level)
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+                ctx.beginPath();
+                ctx.ellipse(0, 10, 18, 5, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Shell (Spiral)
+                const shellGrad = ctx.createRadialGradient(-5, -12, 2, -5, -12, 18);
+                shellGrad.addColorStop(0, '#ffcc80');
+                shellGrad.addColorStop(1, '#e65100');
+                ctx.fillStyle = shellGrad;
+
+                ctx.beginPath();
+                ctx.arc(-5, -12, 18, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Spiral Line
+                ctx.strokeStyle = '#bf360c';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(-5, -12, 12, 0, Math.PI * 1.2);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(-5, -12, 6, 0, Math.PI * 1.5);
+                ctx.stroke();
+
+                // Body (Soft Blob)
+                ctx.fillStyle = '#78909c';
+                ctx.beginPath();
+                ctx.moveTo(-20, 5);
+                ctx.quadraticCurveTo(-10, 0, 0, 2);
+                ctx.quadraticCurveTo(15, 0, 25, 5); // Head
+                ctx.lineTo(25, 10);
+                ctx.lineTo(-20, 10);
+                ctx.fill();
+
+                // Eye Stalks
+                ctx.strokeStyle = '#78909c';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(20, 5);
+                ctx.lineTo(24, -5);
+                ctx.moveTo(25, 5);
+                ctx.lineTo(29, -3);
+                ctx.stroke();
+
+                // Eyes
+                ctx.fillStyle = 'white';
+                ctx.beginPath();
+                ctx.arc(24, -5, 3, 0, Math.PI * 2);
+                ctx.arc(29, -3, 3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = 'black';
+                ctx.beginPath();
+                ctx.arc(25, -5, 1, 0, Math.PI * 2);
+                ctx.arc(30, -3, 1, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            }
+        };
+
+        // Create growth flash effect when fish levels up
+        function createGrowthFlash(x, y, stage) {
+            const fishSize = 15 + stage * 8;
+            growthFlashes.push({
+                x: x,
+                y: y,
+                stage: stage,
+                size: fishSize * 3,
+                progress: 0,
+                alpha: 1,
+                particles: (() => {
+                    const particles = [];
+                    for (let i = 0; i < 20; i++) {
+                        const angle = (Math.PI * 2 * i) / 20;
+                        particles.push({
+                            x: x,
+                            y: y,
+                            vx: Math.cos(angle) * (2 + Math.random() * 2),
+                            vy: Math.sin(angle) * (2 + Math.random() * 2),
+                            size: 4 + Math.random() * 3,
+                            alpha: 1,
+                            color: ['#ffd700', '#ff6b6b', '#4ecdc4', '#45b7d1', '#f9ca24'][stage - 1] || '#ffd700'
+                        });
+                    }
+                    return particles;
+                })()
+            });
+        }
+
+        // Create coin value popup
+        function createCoinPopup(x, y, value, isCombo) {
+            coinPopups.push({
+                x: x,
+                y: y,
+                value: value,
+                isCombo: isCombo,
+                progress: 0,
+                alpha: 1,
+                offsetY: 0
+            });
+        }
+
+        // Create fish death effect
+        function createFishDeathEffect(x, y, stage, cause) {
+            const fishSize = 15 + stage * 8;
+            const effectSize = fishSize * 2;
+
+            // Create rising bubbles
+            const bubbles = [];
+            for (let i = 0; i < 12; i++) {
+                bubbles.push({
+                    x: x + (Math.random() - 0.5) * fishSize * 2,
+                    y: y + (Math.random() - 0.5) * fishSize,
+                    size: 3 + Math.random() * 5,
+                    speed: 1 + Math.random() * 2,
+                    alpha: 0.6 + Math.random() * 0.4
+                });
+            }
+
+            // Create particle burst
+            const particles = [];
+            const particleCount = cause === 'eaten' ? 20 : 15;
+            for (let i = 0; i < particleCount; i++) {
+                const angle = (Math.PI * 2 * i) / particleCount + Math.random() * 0.5;
+                const speed = 2 + Math.random() * 3;
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    size: 3 + Math.random() * 4,
+                    alpha: 0.8 + Math.random() * 0.2
+                });
+            }
+
+            fishDeathEffects.push({
+                x: x,
+                y: y,
+                stage: stage,
+                cause: cause,
+                size: effectSize,
+                progress: 0,
+                alpha: 1,
+                bubbles: bubbles,
+                particles: particles
+            });
+
+            // Create ghost fish that floats upward
+            ghostFish.push({
+                x: x,
+                y: y,
+                stage: stage,
+                alpha: 1.0, // Start fully visible
+                vy: -1.0, // Slower float up
+                wobble: Math.random() * Math.PI * 2
+            });
+        }
+
+        function drawGame() {
+            // Update canvas dimensions
+            CANVAS_WIDTH = canvas.width;
+            CANVAS_HEIGHT = canvas.height;
+
+            // Apply screen shake
+            ctx.save();
+            if (screenShake > 0) {
+                ctx.translate(
+                    (Math.random() - 0.5) * screenShake,
+                    (Math.random() - 0.5) * screenShake
+                );
+                screenShake *= 0.9;
+            }
+
+            // Day/Night Cycle Background & Glow
+            // Cycle: Dawn -> Day -> Sunset -> Night -> Dawn (Loop)
+            const p = gameTime / CYCLE_DURATION; // 0.0 to 1.0
+            let topColor, bottomColor;
+
+            // Helper to interpolate hex colors
+            const lerpColor = (a, b, t) => {
+                const ah = parseInt(a.replace('#', ''), 16),
+                    ar = ah >> 16, ag = ah >> 8 & 0xff, ab = ah & 0xff;
+                const bh = parseInt(b.replace('#', ''), 16),
+                    br = bh >> 16, bg = bh >> 8 & 0xff, bb = bh & 0xff;
+                const rr = ar + (br - ar) * t,
+                    rg = ag + (bg - ag) * t,
+                    rb = ab + (bb - ab) * t;
+                return '#' + ((1 << 24) + (Math.round(rr) << 16) + (Math.round(rg) << 8) + Math.round(rb)).toString(16).slice(1);
+            };
+
+            // Color Definitions
+            const C_DAWN_TOP = '#ffcc80'; const C_DAWN_BOT = '#81d4fa';
+            const C_DAY_TOP = '#87ceeb'; const C_DAY_BOT = '#2c78a0';
+            const C_DUSK_TOP = '#ff7043'; const C_DUSK_BOT = '#4a148c';
+            const C_NIGHT_TOP = '#000033'; const C_NIGHT_BOT = '#0d47a1';
+
+            // Keyframes:
+            // 0.0 - 0.1: Dawn -> Day
+            // 0.1 - 0.7: Day (Hold)
+            // 0.7 - 0.8: Day -> Dusk
+            // 0.8 - 0.9: Dusk -> Night
+            // 0.9 - 1.0: Night -> Dawn (Wrap)
+
+            if (p < 0.1) {
+                // Dawn -> Day
+                currentCyclePhase = 'dawn';
+                const t = p / 0.1;
+                topColor = lerpColor(C_DAWN_TOP, C_DAY_TOP, t);
+                bottomColor = lerpColor(C_DAWN_BOT, C_DAY_BOT, t);
+                glowIntensity = 0;
+            } else if (p < 0.7) {
+                // Day (Hold)
+                currentCyclePhase = 'day';
+                topColor = C_DAY_TOP;
+                bottomColor = C_DAY_BOT;
+                glowIntensity = 0;
+            } else if (p < 0.8) {
+                // Day -> Dusk
+                currentCyclePhase = 'sunset';
+                const t = (p - 0.7) / 0.1;
+                topColor = lerpColor(C_DAY_TOP, C_DUSK_TOP, t);
+                bottomColor = lerpColor(C_DAY_BOT, C_DUSK_BOT, t);
+                // Start glow fade in at very end of dusk? Or in Night phase?
+                // Let's start glow in Dusk->Night
+                glowIntensity = 0;
+            } else if (p < 0.9) {
+                // Dusk -> Night
+                currentCyclePhase = 'sunset';
+                const t = (p - 0.8) / 0.1;
+                topColor = lerpColor(C_DUSK_TOP, C_NIGHT_TOP, t);
+                bottomColor = lerpColor(C_DUSK_BOT, C_NIGHT_BOT, t);
+                glowIntensity = t; // Fade in 0->1
+            } else {
+                // Night -> Dawn (Wrap)
+                currentCyclePhase = 'night';
+                const t = (p - 0.9) / 0.1;
+                topColor = lerpColor(C_NIGHT_TOP, C_DAWN_TOP, t);
+                bottomColor = lerpColor(C_NIGHT_BOT, C_DAWN_BOT, t);
+                glowIntensity = 1.0 - t; // Fade out 1->0
+            }
+
+            // Draw Background
+            const grad = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
+            grad.addColorStop(0, topColor);
+            grad.addColorStop(0.2, topColor); // Keep top solid longer
+            grad.addColorStop(1, bottomColor);
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            // Draw Stars (Fade in with glowIntensity/night)
+            if (glowIntensity > 0.1) {
+                const starAlpha = glowIntensity; // Fade stars with night
+                ctx.fillStyle = 'rgba(255, 255, 255, ' + ((Math.sin(Date.now() / 1000) * 0.3 + 0.5) * starAlpha) + ')';
+                for (let i = 0; i < 50; i++) {
+                    const sx = (i * 137.5) % CANVAS_WIDTH;
+                    const sy = (i * 293.3) % (CANVAS_HEIGHT / 2);
+                    // Twinkle individual stars
+                    const twinkle = Math.sin((Date.now() / 500) + i) * 0.5 + 0.5;
+                    if (twinkle > 0.2) ctx.fillRect(sx, sy, 2, 2);
+                }
+            }
+
+            // --- FLOOR RENDERING (Textured Sand - CACHED) ---
+            const floorBaseY = CANVAS_HEIGHT - CONFIG.FLOOR_Y_OFFSET;
+            ctx.drawImage(floorCanvas, 0, 0);
+
+            // Subtle Caustics (Light patterns on floor)
+            // Projected sine waves
+            ctx.globalAlpha = 0.1;
+            ctx.fillStyle = '#fff';
+            const causticPhase = Date.now() / 500;
+            ctx.beginPath();
+            for (let x = 0; x <= CANVAS_WIDTH; x += 20) {
+                const y = floorBaseY + 60 + Math.sin(x * 0.02 + causticPhase) * 10;
+                ctx.moveTo(x, y);
+                ctx.arc(x, y, 15, 0, Math.PI * 2);
+            }
+            ctx.fill();
+            ctx.globalAlpha = 1.0;
+            // -----------------------
+
+            // === ENHANCED: God Rays with Day Cycle Integration ===
+            ctx.save();
+            ctx.globalCompositeOperation = 'overlay'; // Better blending
+
+            // Calculate ray intensity based on time of day
+            let rayIntensity = 0.15; // Base
+            if (currentCyclePhase === 'day') {
+                rayIntensity = 0.25; // Brightest during day
+            } else if (currentCyclePhase === 'dawn' || currentCyclePhase === 'sunset') {
+                rayIntensity = 0.18; // Medium during transitions
+            } else {
+                rayIntensity = 0.05; // Very dim at night
+            }
+
+            for (let i = 0; i < 7; i++) {
+                const rayX = (CANVAS_WIDTH / 7) * i + (CANVAS_WIDTH / 14);
+                const rayWidth = 60 + Math.sin(animationTime * 0.2 + i) * 20;
+                // Skewed rays
+                const slant = (i - 3.5) * 20;
+
+                const rayGradient = ctx.createLinearGradient(rayX, 0, rayX + slant, CANVAS_HEIGHT * 0.8);
+                rayGradient.addColorStop(0, `rgba(255, 255, 255, ${rayIntensity + Math.sin(animationTime * 0.3 + i) * rayIntensity * 0.3})`);
+                rayGradient.addColorStop(0.5, `rgba(200, 240, 255, ${rayIntensity * 0.3 + Math.sin(animationTime * 0.3 + i) * rayIntensity * 0.1})`);
+                rayGradient.addColorStop(1, 'rgba(150, 220, 255, 0)');
+
+                ctx.fillStyle = rayGradient;
+                ctx.beginPath();
+                ctx.moveTo(rayX - rayWidth / 2, 0);
+                ctx.lineTo(rayX + rayWidth / 2, 0);
+                ctx.lineTo(rayX + slant + rayWidth, CANVAS_HEIGHT); // Wide bottom
+                ctx.lineTo(rayX + slant - rayWidth, CANVAS_HEIGHT);
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // Bright water surface shimmer effect
+            for (let i = 0; i < 20; i++) {
+                const shimmerX = (i * 60 + animationTime * 30) % (CANVAS_WIDTH + 120) - 60;
+                const shimmerY = 60 + Math.sin(animationTime * 0.5 + i) * 5;
+                const shimmerGradient = ctx.createLinearGradient(shimmerX, shimmerY, shimmerX + 40, shimmerY);
+                shimmerGradient.addColorStop(0, 'rgba(255, 255, 255, 0)');
+                shimmerGradient.addColorStop(0.5, 'rgba(255, 255, 255, 0.4)');
+                shimmerGradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctx.fillStyle = shimmerGradient;
+                ctx.fillRect(shimmerX, shimmerY, 40, 3);
+            }
+
+            // Bright, cheerful bubbles effect (scaled to screen size)
+            const bubbleCount = Math.floor((CANVAS_WIDTH * CANVAS_HEIGHT) / 15000);
+            for (let i = 0; i < bubbleCount; i++) {
+                const bubbleX = (i * 50 + animationTime * 20) % CANVAS_WIDTH;
+                const bubbleY = (i * 30 + animationTime * 15) % CANVAS_HEIGHT;
+                const bubbleSize = 2 + Math.sin(animationTime * 0.5 + i) * 2;
+                const bubbleAlpha = 0.25 + Math.sin(animationTime * 0.3 + i) * 0.15;
+
+                // Bright bubble with gradient
+                const bubbleGradient = ctx.createRadialGradient(
+                    bubbleX, bubbleY, 0,
+                    bubbleX, bubbleY, bubbleSize
+                );
+                bubbleGradient.addColorStop(0, `rgba(255, 255, 255, ${bubbleAlpha})`);
+                bubbleGradient.addColorStop(0.6, `rgba(230, 250, 255, ${bubbleAlpha * 0.8})`);
+                bubbleGradient.addColorStop(1, 'rgba(200, 240, 255, 0)');
+                ctx.fillStyle = bubbleGradient;
+                ctx.beginPath();
+                ctx.arc(bubbleX, bubbleY, bubbleSize, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Bright bubble highlight
+                ctx.fillStyle = `rgba(255, 255, 255, ${bubbleAlpha * 0.7})`;
+                ctx.beginPath();
+                ctx.arc(bubbleX - bubbleSize * 0.3, bubbleY - bubbleSize * 0.3, bubbleSize * 0.3, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // === ENHANCED: Far Background Layer (Parallax Depth) ===
+            // Dark silhouettes of coral/rocks in the distance
+            ctx.save();
+            ctx.globalAlpha = 0.06; // Extremely faint - very far away
+
+            // Far background coral silhouettes
+            const farDecoCount = 8;
+            for (let i = 0; i < farDecoCount; i++) {
+                const x = (i / farDecoCount) * CANVAS_WIDTH + (CANVAS_WIDTH / farDecoCount / 2);
+                const y = CANVAS_HEIGHT - 250 - Math.sin(i * 1.5) * 50; // Much higher - distant
+                const height = 40 + Math.sin(i * 2) * 20; // Smaller - far away
+                const type = i % 3;
+
+                ctx.fillStyle = '#0a1628'; // Very dark blue
+
+                if (type === 0) {
+                    // Tall seaweed silhouette
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.quadraticCurveTo(x + 6, y - height * 0.5, x + 3, y - height);
+                    ctx.quadraticCurveTo(x - 6, y - height * 0.5, x, y);
+                    ctx.fill();
+                } else if (type === 1) {
+                    // Rock silhouette
+                    ctx.beginPath();
+                    ctx.ellipse(x, y, 25, 15, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    // Coral silhouette
+                    ctx.beginPath();
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x - 15, y - 30);
+                    ctx.lineTo(x - 10, y - 50);
+                    ctx.lineTo(x, y - 40);
+                    ctx.lineTo(x + 10, y - 55);
+                    ctx.lineTo(x + 15, y - 35);
+                    ctx.lineTo(x, y);
+                    ctx.fill();
+                }
+            }
+
+            ctx.restore();
+
+            // Ambient Dust Motes (very subtle)
+            const dustCount = 25;
+            for (let i = 0; i < dustCount; i++) {
+                const dustX = (i * 73 + animationTime * 5) % CANVAS_WIDTH;
+                const dustY = (i * 97 + animationTime * 3 + Math.sin(animationTime * 0.2 + i) * 20) % CANVAS_HEIGHT;
+                const dustSize = 0.5 + Math.sin(animationTime * 0.4 + i) * 0.3;
+                const dustAlpha = 0.1 + Math.sin(animationTime * 0.3 + i) * 0.1;
+
+                ctx.fillStyle = `rgba(200, 220, 240, ${dustAlpha})`;
+                ctx.beginPath();
+                ctx.arc(dustX, dustY, dustSize, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Draw decorations (plants, coral) - behind everything, bright and colorful
+            // Draw coins (Behind decorations as requested)
+            coins.forEach(c => {
+                Render.coin(ctx, c, animationTime);
+            });
+
+            // === ENHANCED: Caustic Light Patterns on Floor ===
+            const floorY = CANVAS_HEIGHT - 80;
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter'; // Additive blending
+
+            // Caustic intensity based on day cycle (same as rays)
+            let causticIntensity = rayIntensity * 0.4; // Dimmer than rays
+
+            // Draw two layers of caustics with different frequencies
+            for (let layer = 0; layer < 2; layer++) {
+                const freq = layer === 0 ? 0.015 : 0.025;
+                const speed = layer === 0 ? 0.5 : -0.7;
+                const offset = layer * Math.PI / 3;
+
+                ctx.beginPath();
+                for (let x = 0; x <= CANVAS_WIDTH; x += 5) {
+                    const wave1 = Math.sin(x * freq + animationTime * speed + offset) * 15;
+                    const wave2 = Math.sin(x * freq * 1.3 - animationTime * speed * 0.8) * 10;
+                    const y = floorY + wave1 + wave2;
+
+                    if (x === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.lineTo(CANVAS_WIDTH, CANVAS_HEIGHT);
+                ctx.lineTo(0, CANVAS_HEIGHT);
+                ctx.closePath();
+
+                const causticGrad = ctx.createLinearGradient(0, floorY - 20, 0, CANVAS_HEIGHT);
+                causticGrad.addColorStop(0, `rgba(255, 255, 200, ${causticIntensity * (layer === 0 ? 1 : 0.6)})`);
+                causticGrad.addColorStop(0.5, `rgba(200, 240, 255, ${causticIntensity * 0.3})`);
+                causticGrad.addColorStop(1, 'rgba(150, 220, 255, 0)');
+                ctx.fillStyle = causticGrad;
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // Draw Snail (if owned) - BEFORE decorations for proper Z-order
+            if (hasSnail && snail) {
+                Render.snail(ctx, snail, animationTime);
+            }
+
+            // Draw decorations (plants, rocks, vents) - behind everything
+            decorations.forEach(dec => {
+                if (dec.type === 'seaweed') {
+                    // Draw lush swaying seaweed (Multi-strand)
+                    const baseSway = Math.sin(animationTime * 0.8 + dec.swayOffset);
+
+                    ctx.save();
+                    ctx.translate(dec.x, dec.y);
+
+                    // Draw 3 strands per plant
+                    for (let k = 0; k < 3; k++) {
+                        const h = dec.height * (1 - k * 0.15);
+                        const sway = baseSway * (10 + k * 5);
+                        const angleOffset = (k - 1) * 0.1; // Spread strands
+
+                        ctx.strokeStyle = k === 1 ? lightenColor(dec.color, 10) : dec.color;
+                        ctx.lineWidth = dec.width * (1 - k * 0.2);
+                        ctx.lineCap = 'round';
+                        ctx.beginPath();
+                        ctx.moveTo(0, 0);
+
+                        // Recursive Bezier for fluid motion
+                        ctx.bezierCurveTo(
+                            sway * 0.5 + Math.sin(animationTime + k) * 5, -h * 0.3,
+                            sway + Math.cos(animationTime + k) * 5, -h * 0.6,
+                            sway * 1.5 + angleOffset * 50, -h
+                        );
+                        ctx.stroke();
+
+                        // Leaf details along the strand
+                        if (k === 0) { // Only on main strand
+                            ctx.fillStyle = lightenColor(dec.color, 20);
+                            for (let i = 1; i <= 5; i++) {
+                                const t = i / 5;
+                                const lx = sway * 1.5 * t; // Approx pos
+                                const ly = -h * t;
+                                ctx.beginPath();
+                                ctx.ellipse(lx, ly, 4, 2, t + animationTime, 0, Math.PI * 2);
+                                ctx.fill();
+                            }
+                        }
+                    }
+                    ctx.restore();
+
+                } else if (dec.type === 'rock') {
+                    // High-Fidelity Rock
+                    ctx.save();
+                    ctx.translate(dec.x, dec.y);
+
+                    // Organic Shape composed of overlapping curves
+                    ctx.fillStyle = dec.color;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0); // Bottom left (rel)
+                    const w = dec.width;
+                    const h = dec.height;
+
+                    ctx.lineTo(w, 0); // Bottom right
+                    ctx.quadraticCurveTo(w * 0.9, -h * 0.4, w * 0.6, -h * 0.8); // Right slope
+                    ctx.quadraticCurveTo(w * 0.5, -h * 1.1, w * 0.4, -h * 0.9); // Top peak
+                    ctx.quadraticCurveTo(w * 0.1, -h * 0.7, 0, 0); // Left slope
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // Shading/Texture
+                    // Highlight
+                    const grad = ctx.createLinearGradient(0, -h, w, 0);
+                    grad.addColorStop(0, 'rgba(255,255,255,0.2)');
+                    grad.addColorStop(0.5, 'rgba(255,255,255,0)');
+                    grad.addColorStop(1, 'rgba(0,0,0,0.3)'); // Shadow
+                    ctx.fillStyle = grad;
+                    ctx.fill();
+
+                    // Cracks/Details
+                    ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.moveTo(w * 0.3, -h * 0.3);
+                    ctx.lineTo(w * 0.4, -h * 0.4);
+                    ctx.lineTo(w * 0.45, -h * 0.35);
+                    ctx.stroke();
+
+                    // Moss
+                    ctx.fillStyle = 'rgba(100, 221, 23, 0.3)'; // Light Green
+                    ctx.beginPath();
+                    ctx.arc(w * 0.4, -h * 0.9, w * 0.1, 0, Math.PI * 2);
+                    ctx.ellipse(w * 0.7, -h * 0.6, w * 0.15, w * 0.1, 0, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.restore();
+
+                } else if (dec.type === 'vent') {
+                    // Draw volcanic vent / bubble source
+                    ctx.fillStyle = '#5d4037';
+                    ctx.beginPath();
+                    ctx.moveTo(dec.x - 15, dec.y);
+                    ctx.lineTo(dec.x + 15, dec.y);
+                    ctx.lineTo(dec.x + 10, dec.y - 15);
+                    ctx.lineTo(dec.x - 10, dec.y - 15);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // Spawn bubbles occasionally
+                    if (Math.random() < 0.1) {
+                        dec.bubbles.push({
+                            x: dec.x + (Math.random() - 0.5) * 10,
+                            y: dec.y - 20,
+                            size: 2 + Math.random() * 3,
+                            speed: 1 + Math.random() * 2
+                        });
+                    }
+
+                    // Draw & Update Bubbles
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+                    for (let i = dec.bubbles.length - 1; i >= 0; i--) {
+                        const b = dec.bubbles[i];
+                        b.y -= b.speed;
+                        b.x += Math.sin(animationTime + b.y * 0.05) * 0.5; // Wiggle
+
+                        ctx.beginPath();
+                        ctx.arc(b.x, b.y, b.size, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        if (b.y < 0) dec.bubbles.splice(i, 1);
+                    }
+                }
+            });
+
+            // Snail now drawn earlier (before decorations) for proper Z-order
+
+            // Draw food
+            food.forEach(f => {
+                Render.food(ctx, f, animationTime);
+            });
+
+            // Draw click ripples
+            clickRipples.forEach(ripple => {
+                ctx.save();
+                ctx.strokeStyle = `rgba(100, 200, 255, ${ripple.alpha})`;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(ripple.x, ripple.y, ripple.radius, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            // Draw fish
+            fish.forEach(f => {
+                Render.fish(ctx, f, animationTime);
+
+                // Carnivore targeting line
+                if (f.type === 'carnivore' && f.hunting && f.huntTarget) {
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(255, 100, 100, 0.4)';
+                    ctx.lineWidth = 2;
+                    ctx.setLineDash([5, 5]);
+                    ctx.beginPath();
+                    ctx.moveTo(f.x, f.y);
+                    ctx.lineTo(f.huntTarget.x, f.huntTarget.y);
+                    ctx.stroke();
+
+                    // Target reticle
+                    ctx.strokeStyle = 'rgba(255, 50, 50, 0.6)';
+                    ctx.lineWidth = 1;
+                    ctx.setLineDash([]);
+                    ctx.beginPath();
+                    ctx.arc(f.huntTarget.x, f.huntTarget.y, 15, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            });
+
+
+
+
+
+
+
+            // Draw alien spawn warnings
+            const warningTime = Date.now();
+            alienWarnings.forEach(warning => {
+                const elapsed = warningTime - warning.startTime;
+                const progress = elapsed / warning.duration;
+                const pulse = Math.sin(warningTime / 100) * 0.5 + 0.5;
+
+                ctx.save();
+                ctx.translate(warning.x, warning.y);
+
+                // Flip if on right side
+                if (warning.x > CANVAS_WIDTH / 2) {
+                    ctx.scale(-1, 1);
+                }
+
+                // Pulsing red warning triangle
+                const size = 30 + pulse * 10 + progress * 20;
+                const alpha = 0.4 + pulse * 0.3 + progress * 0.3;
+
+                // Outer glow
+                const glowGrad = ctx.createRadialGradient(20, 0, 0, 20, 0, size * 2);
+                glowGrad.addColorStop(0, `rgba(255, 0, 0, ${alpha * 0.5})`);
+                glowGrad.addColorStop(1, 'rgba(255, 0, 0, 0)');
+                ctx.fillStyle = glowGrad;
+                ctx.beginPath();
+                ctx.arc(20, 0, size * 2, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Warning triangle
+                ctx.fillStyle = `rgba(255, 50, 50, ${alpha})`;
+                ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(size, 0);
+                ctx.lineTo(0, -size * 0.6);
+                ctx.lineTo(0, size * 0.6);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                // Exclamation mark
+                ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+                ctx.font = `bold ${12 + progress * 8}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('!', size * 0.4, 0);
+
+                ctx.restore();
+            });
+
+            // Draw aliens
+            // (Aliens moved to after foreground for better Z-Order)
+
+            // --- FOREGROUND ELEMENTS (Depth Illusion) ---
+            // Drawn AFTER entities so fish/coins appear "behind" these elements
+            // This creates the illusion that the entities are swimming/resting amidst the floor landscape.
+
+            const fgFloorY = CANVAS_HEIGHT - 80;
+
+            // Foreground Seaweed/Plants
+            // We can draw simple bezier curves moving with time
+            ctx.save();
+            ctx.beginPath();
+            // Plant 1
+            ctx.strokeStyle = '#4db6ac'; // Teal
+            ctx.lineWidth = 6;
+            const sway1 = Math.sin(animationTime * 2) * 10;
+            ctx.moveTo(100, CANVAS_HEIGHT);
+            ctx.quadraticCurveTo(100 + sway1, CANVAS_HEIGHT - 50, 90 + sway1 * 1.5, CANVAS_HEIGHT - 90);
+            ctx.stroke();
+
+            // Plant 2
+            ctx.beginPath();
+            ctx.strokeStyle = '#81c784'; // Green
+            ctx.lineWidth = 8;
+            const sway2 = Math.cos(animationTime * 1.5) * 8;
+            ctx.moveTo(CANVAS_WIDTH - 150, CANVAS_HEIGHT);
+            ctx.quadraticCurveTo(CANVAS_WIDTH - 150 + sway2, CANVAS_HEIGHT - 60, CANVAS_WIDTH - 160 + sway2 * 1.2, CANVAS_HEIGHT - 110);
+            ctx.stroke();
+
+
+
+            // Snail Overlap fix? 
+            // If snail is behind foreground rocks it looks good.
+
+            ctx.restore();
+            // --------------------------------------------
+
+            // === ENHANCED: Foreground Seaweed Layer (Parallax Depth) ===
+            // Large seaweed in front of fish for depth
+            ctx.save();
+            ctx.globalAlpha = 0.12; // Very subtle
+
+            const foregroundSeaweed = 3;
+            for (let i = 0; i < foregroundSeaweed; i++) {
+                const x = (i / foregroundSeaweed) * CANVAS_WIDTH + (CANVAS_WIDTH / foregroundSeaweed / 3);
+                const y = CANVAS_HEIGHT;
+                const height = 200 + Math.sin(i * 2.5) * 80;
+                const sway = Math.sin(animationTime * 0.8 + i * 2) * 30;
+
+                ctx.fillStyle = '#2e7d32'; // Dark green
+                ctx.beginPath();
+                ctx.moveTo(x, y);
+                ctx.quadraticCurveTo(x + sway * 0.5, y - height * 0.5, x + sway, y - height);
+                ctx.lineTo(x + sway + 8, y - height);
+                ctx.quadraticCurveTo(x + sway * 0.5 + 8, y - height * 0.5, x + 8, y);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            ctx.restore();
+
+            // Draw aliens (Render ON TOP of foreground elements)
+            aliens.forEach(a => {
+                Render.alien(ctx, a, animationTime);
+            });
+
+
+            // Draw particles (explosion effects)
+            particles.forEach(p => {
+                const gradient = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size);
+                gradient.addColorStop(0, `rgba(255, 200, 100, ${p.life})`);
+                gradient.addColorStop(1, `rgba(255, 100, 100, ${p.life * 0.5})`);
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // Draw coin collection particles
+            coinParticles.forEach(p => {
+                ctx.save();
+                ctx.globalAlpha = p.life;
+                ctx.fillStyle = '#ffd700';
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#fff';
+                ctx.font = `bold ${Math.floor(p.size * 2)}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('$', p.x, p.y);
+                ctx.restore();
+            });
+
+            // Draw growth flashes
+            growthFlashes.forEach(flash => {
+                ctx.save();
+                ctx.globalAlpha = flash.alpha;
+
+                // Expanding circle flash
+                const currentSize = flash.size * flash.progress;
+                const flashGradient = ctx.createRadialGradient(flash.x, flash.y, 0, flash.x, flash.y, currentSize);
+                flashGradient.addColorStop(0, `rgba(255, 255, 255, ${flash.alpha * 0.8})`);
+                flashGradient.addColorStop(0.5, `rgba(255, 215, 0, ${flash.alpha * 0.5})`);
+                flashGradient.addColorStop(1, 'rgba(255, 215, 0, 0)');
+                ctx.fillStyle = flashGradient;
+                ctx.beginPath();
+                ctx.arc(flash.x, flash.y, currentSize, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Particle burst
+                flash.particles.forEach(p => {
+                    ctx.globalAlpha = p.alpha;
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                // Level up text
+                ctx.globalAlpha = flash.alpha;
+                ctx.fillStyle = '#ffd700';
+                ctx.font = 'bold 24px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 3;
+                ctx.strokeText('LEVEL UP!', flash.x, flash.y - currentSize * 0.5);
+                ctx.fillText('LEVEL UP!', flash.x, flash.y - currentSize * 0.5);
+
+                ctx.restore();
+            });
+
+            // Draw coin value popups
+            coinPopups.forEach(popup => {
+                ctx.save();
+                ctx.globalAlpha = popup.alpha;
+
+                const popupY = popup.y - popup.offsetY;
+                const scale = 1 + popup.progress * 0.5;
+
+                // Background glow
+                const glowGradient = ctx.createRadialGradient(popup.x, popupY, 0, popup.x, popupY, 30);
+                glowGradient.addColorStop(0, `rgba(255, 215, 0, ${popup.alpha * 0.3})`);
+                glowGradient.addColorStop(1, 'rgba(255, 215, 0, 0)');
+                ctx.fillStyle = glowGradient;
+                ctx.beginPath();
+                ctx.arc(popup.x, popupY, 30, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Value text
+                ctx.fillStyle = '#ffd700';
+                ctx.font = `bold ${Math.floor(20 * scale)}px Arial`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+                const text = `+$${popup.value}`;
+                ctx.strokeText(text, popup.x, popupY);
+                ctx.fillText(text, popup.x, popupY);
+
+                // Combo indicator
+                if (popup.isCombo) {
+                    ctx.fillStyle = '#ff6b6b';
+                    ctx.font = `bold ${Math.floor(16 * scale)}px Arial`;
+                    ctx.fillText(`x${coinCombo}`, popup.x, popupY + 20);
+                }
+
+                ctx.restore();
+            });
+
+            // Draw combo counter (if active)
+            if (coinCombo > 1) {
+                const comboTime = Date.now();
+                const timeSinceLastCoin = comboTime - lastCoinCollectionTime;
+                if (timeSinceLastCoin < CONFIG.GAME.COMBO_TIMEOUT) {
+                    const comboAlpha = Math.min(1, 1 - (timeSinceLastCoin / CONFIG.GAME.COMBO_TIMEOUT));
+                    ctx.save();
+                    ctx.globalAlpha = comboAlpha;
+
+                    // Responsive Combo Draw
+                    const isMobile = CANVAS_WIDTH < 768;
+
+                    if (isMobile) {
+                        // Mobile: Minimal, Centered, Below Shop
+                        ctx.shadowColor = 'black';
+                        ctx.shadowBlur = 4;
+                        ctx.shadowOffsetX = 2;
+                        ctx.shadowOffsetY = 2;
+
+                        ctx.fillStyle = '#ffd700';
+                        ctx.font = 'bold 36px Arial'; // Larger
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'top';
+                        // Determine Y: Shop is ~80px height + 10px margin -> Start at 100px? 
+                        // User asked for "Verticaly under". Let's use 150px to be safe.
+                        ctx.fillText(`x${coinCombo}`, CANVAS_WIDTH / 2, 150);
+
+                        // Timer bar removed for mobile (cleaner look)
+
+                        ctx.shadowBlur = 0; // Reset
+                        ctx.shadowOffsetX = 0;
+                        ctx.shadowOffsetY = 0;
+
+                    } else {
+                        // Desktop: Original Box Top-Right
+                        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                        ctx.fillRect(CANVAS_WIDTH - 150, 60, 130, 40);
+
+                        ctx.fillStyle = '#ffd700';
+                        ctx.font = 'bold 18px Arial';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(`COMBO x${coinCombo}`, CANVAS_WIDTH - 85, 80);
+
+                        // Combo timer bar
+                        const barWidth = 110;
+                        const barHeight = 4;
+                        ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                        ctx.fillRect(CANVAS_WIDTH - 145, 105, barWidth, barHeight);
+                        ctx.fillStyle = '#ffd700';
+                        ctx.fillRect(CANVAS_WIDTH - 145, 105, barWidth * (1 - timeSinceLastCoin / CONFIG.GAME.COMBO_TIMEOUT), barHeight);
+                    }
+
+                    ctx.restore();
+                }
+            }
+
+            // Draw fish death effects
+            fishDeathEffects.forEach(effect => {
+                ctx.save();
+                ctx.globalAlpha = effect.alpha;
+
+                // Main bubble effect
+                const bubbleSize = effect.size * (1 - effect.progress);
+                const bubbleGradient = ctx.createRadialGradient(
+                    effect.x, effect.y, 0,
+                    effect.x, effect.y, bubbleSize
+                );
+                bubbleGradient.addColorStop(0, `rgba(100, 200, 255, ${effect.alpha * 0.6})`);
+                bubbleGradient.addColorStop(0.5, `rgba(150, 220, 255, ${effect.alpha * 0.4})`);
+                bubbleGradient.addColorStop(1, `rgba(200, 240, 255, 0)`);
+                ctx.fillStyle = bubbleGradient;
+                ctx.beginPath();
+                ctx.arc(effect.x, effect.y, bubbleSize, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Rising bubbles
+                effect.bubbles.forEach(bubble => {
+                    ctx.globalAlpha = bubble.alpha;
+                    ctx.fillStyle = `rgba(200, 240, 255, ${bubble.alpha})`;
+                    ctx.beginPath();
+                    ctx.arc(bubble.x, bubble.y, bubble.size, 0, Math.PI * 2);
+                    ctx.fill();
+                    // Bubble highlight
+                    ctx.fillStyle = `rgba(255, 255, 255, ${bubble.alpha * 0.6})`;
+                    ctx.beginPath();
+                    ctx.arc(bubble.x - bubble.size * 0.3, bubble.y - bubble.size * 0.3, bubble.size * 0.3, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                // Particle burst
+                effect.particles.forEach(p => {
+                    ctx.globalAlpha = p.alpha;
+                    const particleGradient = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size);
+                    const colors = effect.cause === 'eaten'
+                        ? ['rgba(255, 100, 100, 0.8)', 'rgba(139, 0, 255, 0.4)'] // Purple/red for eaten
+                        : ['rgba(150, 200, 255, 0.8)', 'rgba(100, 150, 200, 0.4)']; // Blue for starvation
+                    particleGradient.addColorStop(0, colors[0]);
+                    particleGradient.addColorStop(1, colors[1]);
+                    ctx.fillStyle = particleGradient;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                // Fading fish silhouette
+                if (effect.progress < 0.5) {
+                    ctx.globalAlpha = effect.alpha * (1 - effect.progress * 2);
+                    const fishSize = 15 + effect.stage * 8;
+                    const colors = ['#ff6b6b', '#4ecdc4', '#45b7d1', '#f9ca24'];
+                    const color = colors[effect.stage - 1] || colors[0];
+                    ctx.fillStyle = color;
+                    ctx.beginPath();
+                    ctx.ellipse(effect.x, effect.y, fishSize * (1 - effect.progress), fishSize * 0.6 * (1 - effect.progress), 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            });
+
+            // Draw ghost fish (floating upward after death)
+            ghostFish.forEach(ghost => {
+                ctx.save();
+                ctx.globalAlpha = ghost.alpha * 0.4; // More transparent/ghostly
+                ctx.translate(ghost.x + Math.sin(ghost.wobble) * 15, ghost.y);
+
+                const size = 18 + ghost.stage * 5;
+
+                // Soft glow
+                ctx.shadowColor = 'rgba(200, 230, 255, 0.4)';
+                ctx.shadowBlur = 12;
+
+                // Ghost body (bright white with fish shape)
+                ctx.fillStyle = `rgba(255, 255, 255, ${ghost.alpha})`;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, size, size * 0.6, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Tail
+                ctx.beginPath();
+                ctx.moveTo(-size * 0.8, 0);
+                ctx.lineTo(-size * 1.3, -size * 0.4);
+                ctx.lineTo(-size * 1.3, size * 0.4);
+                ctx.closePath();
+                ctx.fill();
+
+                // Halo above head
+                ctx.strokeStyle = `rgba(255, 255, 150, ${ghost.alpha})`;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.ellipse(size * 0.3, -size * 0.5, size * 0.3, size * 0.15, 0, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Small wings
+                ctx.fillStyle = `rgba(255, 255, 255, ${ghost.alpha * 0.7})`;
+                ctx.beginPath();
+                ctx.ellipse(0, -size * 0.3, size * 0.4, size * 0.15, -0.3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.ellipse(0, -size * 0.3, size * 0.4, size * 0.15, 0.3, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.restore();
+            });
+
+            // UI (top bar) - REMOVED CANVAS DRAWING
+            // Now handled by updateHUD() separately in DOM
+
+            // Instructions (cleaner)
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+            ctx.font = '12px "Outfit"';
+            ctx.textAlign = 'right';
+            ctx.fillText('Click to feed • Collect coins • Fight Monsters', CANVAS_WIDTH - 20, CANVAS_HEIGHT - 20);
+
+
+            // === ENHANCED: Dynamic Water Surface ===
+            ctx.save();
+
+            // 1. Animated Wave Line at Top
+            const surfaceY = 40; // Top of screen
+            ctx.strokeStyle = 'rgba(200, 240, 255, 0.4)';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            for (let x = 0; x <= CANVAS_WIDTH; x += 5) {
+                const wave = Math.sin(x * 0.02 + animationTime * 2) * 3 + Math.sin(x * 0.03 - animationTime * 1.5) * 2;
+                const y = surfaceY + wave;
+                if (x === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+
+            // 2. Semi-transparent water overlay at top
+            const waterGrad = ctx.createLinearGradient(0, 0, 0, surfaceY + 30);
+            waterGrad.addColorStop(0, 'rgba(150, 220, 255, 0.15)');
+            waterGrad.addColorStop(1, 'rgba(150, 220, 255, 0)');
+            ctx.fillStyle = waterGrad;
+            ctx.fillRect(0, 0, CANVAS_WIDTH, surfaceY + 30);
+
+            ctx.restore();
+
+            renderShopIcons();
+            ctx.restore(); // End screen shake transform
+        }
+
+        function updateHUD() {
+            // Animate money display (count-up effect)
+            const diff = money - displayMoney;
+            if (diff !== 0) {
+                const step = Math.max(1, Math.ceil(Math.abs(diff) * 0.15));
+                if (diff > 0) {
+                    displayMoney = Math.min(money, displayMoney + step);
+                    // Flash gold when gaining money
+                    uiMoney.style.color = '#ffeb3b';
+                    uiMoney.style.transform = 'scale(1.1)';
+                } else {
+                    displayMoney = Math.max(money, displayMoney - step);
+                    uiMoney.style.color = '#ff6b6b';
+                }
+            } else {
+                // Reset to normal
+                uiMoney.style.color = '#ffd700';
+                uiMoney.style.transform = 'scale(1)';
+            }
+
+            uiMoney.innerText = Math.floor(displayMoney);
+            uiFish.innerText = fish.length;
+            uiKills.innerText = kills;
+        }
+
+
+
+        function updateGame(deltaTime = 0.016) {
+            // Advance Day/Night Cycle
+            gameTime += deltaTime;
+            if (gameTime >= CYCLE_DURATION) {
+                gameTime %= CYCLE_DURATION;
+            }
+
+            // Unlocks
+            unlockShopItems();
+            updateShopText();
+
+            // SPATIAL GRID: Update
+            gameGrid.clear();
+            for (let i = 0; i < food.length; i++) gameGrid.insert(food[i]);
+            for (let i = 0; i < fish.length; i++) gameGrid.insert(fish[i]);
+
+            // Always update animation time and visual effects, even when game is over
+            animationTime += deltaTime;
+
+            // Update particles (in-place)
+            let pIndex = 0;
+            for (let i = 0; i < particles.length; i++) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= 0.02;
+
+                if (p.life > 0) {
+                    if (i !== pIndex) particles[pIndex] = p;
+                    pIndex++;
+                }
+            }
+            particles.length = pIndex;
+
+            // Update coin particles (in-place)
+            let cpIndex = 0;
+            for (let i = 0; i < coinParticles.length; i++) {
+                const p = coinParticles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= 0.03;
+                p.size *= 0.98;
+
+                if (p.life > 0) {
+                    if (i !== cpIndex) coinParticles[cpIndex] = p;
+                    cpIndex++;
+                }
+            }
+            coinParticles.length = cpIndex;
+
+            // Update fish death effects (in-place)
+            let fdeIndex = 0;
+            for (let i = 0; i < fishDeathEffects.length; i++) {
+                const effect = fishDeathEffects[i];
+                effect.progress += 0.02;
+                effect.alpha = Math.max(0, effect.alpha - 0.03);
+
+                // Update bubbles (rising)
+                let bIndex = 0;
+                for (let j = 0; j < effect.bubbles.length; j++) {
+                    const bubble = effect.bubbles[j];
+                    bubble.y -= bubble.speed;
+                    bubble.alpha = Math.max(0, bubble.alpha - 0.02);
+                    bubble.size *= 1.01;
+
+                    if (bubble.alpha > 0) {
+                        if (j !== bIndex) effect.bubbles[bIndex] = bubble;
+                        bIndex++;
+                    }
+                }
+                effect.bubbles.length = bIndex;
+
+                // Update particles
+                let fpIndex = 0;
+                for (let j = 0; j < effect.particles.length; j++) {
+                    const p = effect.particles[j];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.alpha = Math.max(0, p.alpha - 0.03);
+                    p.size *= 0.98;
+
+                    if (p.alpha > 0) {
+                        if (j !== fpIndex) effect.particles[fpIndex] = p;
+                        fpIndex++;
+                    }
+                }
+                effect.particles.length = fpIndex;
+
+                if (effect.alpha > 0 && effect.progress < 1) {
+                    if (i !== fdeIndex) fishDeathEffects[fdeIndex] = effect;
+                    fdeIndex++;
+                }
+            }
+            fishDeathEffects.length = fdeIndex;
+
+            // Update growth flashes (in-place)
+            let gfIndex = 0;
+            for (let i = 0; i < growthFlashes.length; i++) {
+                const flash = growthFlashes[i];
+                flash.progress = Math.min(1, flash.progress + 0.03);
+                flash.alpha = flash.progress < 0.5 ? 1 : 1 - (flash.progress - 0.5) * 2;
+
+                // Update particles
+                let gpIndex = 0;
+                for (let j = 0; j < flash.particles.length; j++) {
+                    const p = flash.particles[j];
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.alpha = Math.max(0, p.alpha - 0.02);
+                    p.size *= 0.98;
+
+                    if (p.alpha > 0) {
+                        if (j !== gpIndex) flash.particles[gpIndex] = p;
+                        gpIndex++;
+                    }
+                }
+                flash.particles.length = gpIndex;
+
+                if (flash.alpha > 0 && flash.progress < 1) {
+                    if (i !== gfIndex) growthFlashes[gfIndex] = flash;
+                    gfIndex++;
+                }
+            }
+            growthFlashes.length = gfIndex;
+
+            // Update coin popups (in-place)
+            let popupIndex = 0;
+            for (let i = 0; i < coinPopups.length; i++) {
+                const popup = coinPopups[i];
+                popup.progress = Math.min(1, popup.progress + 0.04);
+                popup.alpha = popup.progress < 0.7 ? 1 : 1 - (popup.progress - 0.7) / 0.3;
+                popup.offsetY = popup.progress * 50;
+
+                if (popup.alpha > 0 && popup.progress < 1) {
+                    if (i !== popupIndex) coinPopups[popupIndex] = popup;
+                    popupIndex++;
+                }
+            }
+            coinPopups.length = popupIndex;
+
+            // Update ghost fish (in-place)
+            let ghostIndex = 0;
+            for (let i = 0; i < ghostFish.length; i++) {
+                const ghost = ghostFish[i];
+                ghost.y += ghost.vy;
+                ghost.alpha -= 0.005; // Slower fade
+                ghost.wobble += 0.1;
+
+                if (ghost.alpha > 0 && ghost.y > -50) {
+                    if (i !== ghostIndex) ghostFish[ghostIndex] = ghost;
+                    ghostIndex++;
+                }
+            }
+            ghostFish.length = ghostIndex;
+
+            // Update click ripples (in-place)
+            let rippleIndex = 0;
+            for (let i = 0; i < clickRipples.length; i++) {
+                const ripple = clickRipples[i];
+                ripple.radius += 3;
+                ripple.alpha -= 0.04;
+
+                if (ripple.alpha > 0 && ripple.radius < ripple.maxRadius) {
+                    if (i !== rippleIndex) clickRipples[rippleIndex] = ripple;
+                    rippleIndex++;
+                }
+            }
+            clickRipples.length = rippleIndex;
+
+            // Reset combo if timeout
+            const comboCheckTime = Date.now();
+            if (comboCheckTime - lastCoinCollectionTime > CONFIG.GAME.COMBO_TIMEOUT) {
+                coinCombo = 0;
+            }
+
+            // Only update game logic if playing
+            if (gameState !== 'playing') return;
+
+            // 1. Update Fish & Eat Food
+            const now = Date.now();
+
+            for (let i = 0; i < fish.length; i++) {
+                let f = fish[i];
+
+                // Initialize timer if new
+                if (typeof f.hungerTimer === 'undefined') f.hungerTimer = 0;
+                f.hungerTimer += deltaTime; // Frame-rate independent
+
+                // Determine Thresholds based on Stage
+                let timings;
+                if (f.type === 'guppy') {
+                    if (f.stage === 1) timings = CONFIG.FISH.GUPPY.TIMING.STAGE1;
+                    else if (f.stage === 2) timings = CONFIG.FISH.GUPPY.TIMING.STAGE2;
+                    else timings = CONFIG.FISH.GUPPY.TIMING.STAGE3;
+                } else {
+                    timings = CONFIG.FISH.CARNIVORE.TIMING;
+                }
+
+                const isHungry = f.hungerTimer >= timings.HUNGRY;
+                const isStarving = f.hungerTimer >= timings.STARVING;
+                const isDead = f.hungerTimer >= timings.DEATH;
+
+                f.hungry = isHungry;     // For hunger indicator
+                f.starving = isStarving; // For Visuals
+
+                if (isDead) {
+                    createFishDeathEffect(f.x, f.y, f.stage, 'starvation');
+                    f.dead = true;
+                    continue;
+                }
+
+                if (typeof f.vy === 'undefined') f.vy = (Math.random() - 0.5) * 0.5;
+
+                let newX = f.x + f.vx;
+                let newY = f.y + f.vy; // FIX: Use velocity for Y
+                let newVx = f.vx;
+                let newVy = f.vy;
+
+                // MOVEMENT LOGIC
+                let chasing = false;
+                let fleeing = false;
+
+                // FLEE FROM ALIENS (Only if in PANIC mode - when a friend was just eaten)
+                const isPanicking = Date.now() < panicUntil;
+
+                if (isPanicking && aliens.length > 0) {
+                    // Find nearest alien to flee from
+                    let nearestAlien = null;
+                    let minAlienDist = Infinity;
+
+                    for (let j = 0; j < aliens.length; j++) {
+                        const alien = aliens[j];
+                        const dist = Math.sqrt((alien.x - f.x) ** 2 + (alien.y - f.y) ** 2);
+                        if (dist < minAlienDist) {
+                            minAlienDist = dist;
+                            nearestAlien = alien;
+                        }
+                    }
+
+                    if (nearestAlien) {
+                        fleeing = true;
+                        f.fleeing = true;
+
+                        // Calculate flee direction (away from alien)
+                        const dx = f.x - nearestAlien.x;
+                        const dy = f.y - nearestAlien.y;
+                        const angle = Math.atan2(dy, dx);
+
+                        const fleeSpeed = 3; // Consistent flee speed
+
+                        // Calculate target velocity
+                        const targetVx = Math.cos(angle) * fleeSpeed;
+                        const targetVy = Math.sin(angle) * fleeSpeed;
+
+                        // Smoothly interpolate to avoid rapid flipping
+                        newVx = f.vx * 0.8 + targetVx * 0.2;
+                        newVy = f.vy * 0.8 + targetVy * 0.2;
+
+                        // Apply bounds checking while fleeing
+                        newX = f.x + newVx;
+                        newY = f.y + newVy;
+
+                        // Bounce off walls smoothly
+                        if (newX < 60) {
+                            newX = 60;
+                            newVx = Math.abs(newVx) * 0.5;
+                        }
+                        if (newX > CANVAS_WIDTH - 60) {
+                            newX = CANVAS_WIDTH - 60;
+                            newVx = -Math.abs(newVx) * 0.5;
+                        }
+                        if (newY < 100) {
+                            newY = 100;
+                            newVy = Math.abs(newVy) * 0.5;
+                        }
+                        if (newY > CANVAS_HEIGHT - 100) {
+                            newY = CANVAS_HEIGHT - 100;
+                            newVy = -Math.abs(newVy) * 0.5;
+                        }
+                    }
+                } else {
+                    f.fleeing = false;
+                }
+
+                // 1. GUPPY LOGIC
+                if (f.type === 'guppy') {
+                    // Find nearest food
+                    let nearestFood = null;
+                    let minDist = 9999;
+
+                    for (let j = 0; j < food.length; j++) {
+                        const fd = food[j];
+                        if (fd.eaten) continue;
+                        const dist = Math.sqrt((fd.x - f.x) ** 2 + (fd.y - f.y) ** 2);
+                        if (dist < minDist) {
+                            minDist = dist;
+                            nearestFood = fd;
+                        }
+                    }
+
+                    // EAT: Always eat if close enough
+                    if (nearestFood && minDist < 20) {
+                        nearestFood.eaten = true;
+                        f.hungerTimer = 0;
+
+                        // === ENHANCED: Eating Bubbles ===
+                        for (let k = 0; k < 2 + Math.random() * 2; k++) {
+                            particles.push({
+                                x: f.x + (f.vx > 0 ? 15 : -15), // From mouth
+                                y: f.y - 5,
+                                vx: (Math.random() - 0.5) * 0.3,
+                                vy: -0.8 - Math.random() * 0.5, // Float up
+                                life: 0.6 + Math.random() * 0.4,
+                                size: 2 + Math.random() * 2,
+                                color: 'rgba(255, 255, 255, 0.5)'
+                            });
+                        }
+                        f.starving = false;
+                        SoundManager.playPop();
+
+                        // Growth logic
+                        if (f.stage < 4) {
+                            f.growthProgress = (f.growthProgress || 0) + foodLevel;
+                            if (f.growthProgress >= CONFIG.FISH.GUPPY.MEALS_PER_STAGE) {
+                                f.stage++;
+                                f.growthProgress = 0;
+                                createGrowthFlash(f.x, f.y, f.stage);
+                            }
+                        }
+                    }
+                    // CHASE: Only if Hungry
+                    else if (isHungry && nearestFood) {
+                        chasing = true;
+                        // Move towards food
+                        const dx = nearestFood.x - f.x;
+                        const dy = nearestFood.y - f.y;
+                        const angle = Math.atan2(dy, dx);
+
+                        const speed = 2.5;
+                        newVx = Math.cos(angle) * speed;
+                        newVy = Math.sin(angle) * speed; // Use newVy
+                        newY = f.y + newVy; // Override default move
+                    }
+
+                } else if (f.type === 'carnivore') {
+                    // 2. CARNIVORE LOGIC
+                    let nearestGuppy = null;
+                    let minDist = 9999;
+
+                    // ONLY HUNT IF HUNGRY
+                    if (isHungry) {
+                        for (let j = 0; j < fish.length; j++) {
+                            const other = fish[j];
+                            if (other.type !== 'guppy' || other.dead || other.stage > 2) continue;
+                            const dist = Math.sqrt((other.x - f.x) ** 2 + (other.y - f.y) ** 2);
+                            if (dist < minDist) {
+                                minDist = dist;
+                                nearestGuppy = other;
+                            }
+                        }
+
+                        // HUNT/EAT
+                        if (nearestGuppy && minDist < 30) {
+                            nearestGuppy.dead = true; // Kill only ONE target
+                            createFishDeathEffect(nearestGuppy.x, nearestGuppy.y, nearestGuppy.stage, 'eaten');
+                            f.hungerTimer = 0;
+                            f.huntTarget = null;
+                            f.hunting = false; // Stop hunting immediately
+                            SoundManager.playPop();
+
+                            // === ENHANCED: Eating Bubbles ===
+                            for (let k = 0; k < 2 + Math.random() * 2; k++) {
+                                particles.push({
+                                    x: f.x + (f.vx > 0 ? 20 : -20), // From mouth (carnivores are bigger)
+                                    y: f.y - 5,
+                                    vx: (Math.random() - 0.5) * 0.3,
+                                    vy: -0.8 - Math.random() * 0.5, // Float up
+                                    life: 0.6 + Math.random() * 0.4,
+                                    size: 2 + Math.random() * 2,
+                                    color: 'rgba(255, 255, 255, 0.5)'
+                                });
+                            }
+                        }
+                        // CHASE
+                        else if (nearestGuppy) {
+                            chasing = true;
+                            f.hunting = true;
+                            f.huntTarget = { x: nearestGuppy.x, y: nearestGuppy.y };
+                            const dx = nearestGuppy.x - f.x;
+                            const dy = nearestGuppy.y - f.y;
+                            const angle = Math.atan2(dy, dx);
+                            const speed = 3.0;
+                            newVx = Math.cos(angle) * speed;
+                            newVy = Math.sin(angle) * speed;
+                            newY = f.y + newVy;
+                        } else {
+                            f.hunting = false;
+                            f.huntTarget = null;
+                        }
+                    } else {
+                        // Not hungry
+                        f.hunting = false;
+                        f.huntTarget = null;
+                    }
+                }
+
+                if (!chasing && !fleeing) {
+                    // Normal Wander (Refined)
+
+                    // === ENHANCED: Idle Animations ===
+                    const speed = Math.sqrt(newVx * newVx + newVy * newVy);
+                    const isIdle = speed < 0.5; // Fish is moving slowly
+
+                    if (isIdle) {
+                        // Initialize idle timer if needed
+                        if (!f.idleTimer) f.idleTimer = 0;
+                        f.idleTimer += deltaTime;
+
+                        // 1. Gentle Vertical Bobbing
+                        const bobbingSpeed = 0.5;
+                        const bobbingAmplitude = 3;
+                        newVy = Math.sin(f.idleTimer * bobbingSpeed + f.id) * bobbingAmplitude * deltaTime * 60;
+
+                        // 2. Occasional Lazy Turns (every 3-5 seconds)
+                        if (f.idleTimer > 3 + (f.id % 2)) {
+                            if (Math.random() < 0.02) { // 2% chance per frame
+                                newVx *= -1; // Flip direction
+                                f.idleTimer = 0; // Reset timer
+                            }
+                        }
+
+                        // 3. Slow drift
+                        if (Math.abs(newVx) < 0.3) {
+                            newVx += (Math.random() - 0.5) * 0.1;
+                        }
+                    } else {
+                        f.idleTimer = 0; // Reset when moving
+                    }
+
+                    // Wall Avoidance (Turn)
+                    // Ensure they swim almost to the edge before turning
+                    if (newX < 50 && newVx < 0) {
+                        newVx *= -1;
+                        newVx += (Math.random() - 0.5) * 0.5; // Slight speed variation on turn
+                    }
+                    if (newX > CANVAS_WIDTH - 50 && newVx > 0) {
+                        newVx *= -1;
+                        newVx += (Math.random() - 0.5) * 0.5;
+                    }
+
+                    // Vertical Bounds (Smooth return)
+                    const maxDepth = f.type === 'carnivore' ? CANVAS_HEIGHT - 100 : CANVAS_HEIGHT - 50;
+                    if (newY < 80 && newVy < 0) newVy += 0.05; // Soft push down
+                    if (newY > maxDepth && newVy > 0) newVy -= 0.05; // Soft push up
+
+                    // Natural Swimming Motion (Sine Wave)
+                    const swimTime = now / 1000;
+                    const wave = Math.sin(swimTime * 2 + f.id);
+                    const targetVy = wave * 0.5;
+
+                    f.vy = f.vy * 0.95 + targetVy * 0.05;
+                    newVy = f.vy;
+
+                    // Random Turn Chance (Extremely Low - Encourage swimming across)
+                    if (Math.random() < 0.001) { // 0.1% chance per frame (approx once every 16s)
+                        newVx *= -1;
+                    }
+
+                    // Normal Speed Regulation (Prevent "too slow" or "too fast")
+                    // Target horizontal speed: ~1.0
+                    const currentSpeed = Math.abs(newVx);
+                    if (currentSpeed < 0.8) newVx *= 1.05; // Speed up if too slow
+                    if (currentSpeed > 1.5) newVx *= 0.95; // Slow down if too fast
+
+                    // Clamp vy
+                    newVy = Math.max(-1.5, Math.min(1.5, newVy));
+                }
+
+                f.x = newX;
+                f.y = newY;
+                f.vx = newVx;
+                f.vy = newVy;
+                // f.stage and f.growthProgress updated in place
+
+                // Bubble trail for fast-moving fish (fleeing or chasing)
+                const speed = Math.sqrt(newVx ** 2 + newVy ** 2);
+                if (speed > 2 && Math.random() < 0.3) {
+                    particles.push({
+                        x: f.x - newVx * 5,
+                        y: f.y - newVy * 2,
+                        vx: -newVx * 0.1 + (Math.random() - 0.5) * 0.5,
+                        vy: -0.5 - Math.random() * 0.5, // Float up
+                        life: 0.4 + Math.random() * 0.3,
+                        size: 2 + Math.random() * 3,
+                        color: 'rgba(200, 230, 255, 0.6)' // Bubble color
+                    });
+                }
+
+                if (!f.dead && !isHungry && Math.random() < 0.0025 * f.stage) {
+                    if (f.type === 'guppy') {
+                        let coinValue = 5;
+                        let coinTier = 'bronze';
+
+                        if (f.stage === 2) {
+                            coinValue = 15;
+                            coinTier = 'silver';
+                        } else if (f.stage >= 3) {
+                            coinValue = 35; // Gold
+                            coinTier = 'gold';
+                        }
+
+                        coins.push({
+                            id: now + Math.random(),
+                            x: f.x,
+                            y: f.y,
+                            value: coinValue,
+                            vy: 2,
+                            type: 'coin',
+                            tier: coinTier,
+                            spawnProgress: 0 // For bounce animation
+                        });
+                        // Spawn sparkles
+                        for (let k = 0; k < 6; k++) {
+                            particles.push({
+                                x: f.x,
+                                y: f.y,
+                                vx: (Math.random() - 0.5) * 4,
+                                vy: (Math.random() - 0.5) * 4 - 1,
+                                life: 0.6,
+                                size: 2 + Math.random() * 2,
+                                color: coinTier === 'gold' ? '#ffd700' : (coinTier === 'silver' ? '#e0e0e0' : '#cd7f32')
+                            });
+                        }
+                    } else if (f.type === 'carnivore') {
+                        coins.push({
+                            id: now + Math.random(),
+                            x: f.x,
+                            y: f.y,
+                            value: 200,
+                            vy: 2,
+                            type: 'diamond',
+                            spawnProgress: 0 // For bounce animation
+                        });
+                        // Diamond spawn sparkles (more!)
+                        for (let k = 0; k < 10; k++) {
+                            particles.push({
+                                x: f.x,
+                                y: f.y,
+                                vx: (Math.random() - 0.5) * 5,
+                                vy: (Math.random() - 0.5) * 5 - 1,
+                                life: 0.8,
+                                size: 3 + Math.random() * 3,
+                                color: '#80d8ff'
+                            });
+                        }
+                    }
+                }
+            }
+
+            // Helper for click feedback
+            function createClickRipple(x, y) {
+                clickRipples.push({
+                    x: x,
+                    y: y,
+                    radius: 5,
+                    maxRadius: 50,
+                    alpha: 1.0
+                });
+            }
+
+            function createExplosion(x, y) {
+                for (let k = 0; k < 20; k++) {
+                    particles.push({
+                        x: x,
+                        y: y,
+                        vx: (Math.random() - 0.5) * 10,
+                        vy: (Math.random() - 0.5) * 10,
+                        life: 1.0,
+                        size: 4 + Math.random() * 6,
+                        color: '#ff5252'
+                    });
+                }
+            }
+
+
+
+            function unlockItem(itemId) {
+                const item = SHOP_ITEMS.find(i => i.id === itemId);
+                if (item && item.locked) {
+                    item.locked = false;
+                    createCoinPopup(CANVAS_WIDTH / 2, 100, `${item.name.toUpperCase()} UNLOCKED!`, true);
+                    SoundManager.playWin(); // Small fanfare
+                    initShop(); // Refresh buttons
+                }
+            }
+
+            // CLICK / TOUCH HANDLER
+            function handleInput(x, y) {
+                // (Debounce handled in listener)
+
+                // Unlocks
+                if (!hasSnail && totalMoneyEarned >= 2000) unlockItem('snail');
+                if (weaponLevel === 0 && kills >= 1) unlockItem('weapon');
+                if (SHOP_ITEMS[2].locked && fish.filter(f => f.type === 'guppy').length >= 2 && totalMoneyEarned >= 500) unlockItem('carnivore');
+
+                // 1. Collect Coins
+                let collected = false;
+                // Iterate backwards to click top coins first
+                for (let i = coins.length - 1; i >= 0; i--) {
+                    const c = coins[i];
+                    const dx = x - c.x;
+                    const dy = y - c.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+
+                    // Reduced hitbox to match visual coin size
+                    if (dist < 25) {
+                        money += c.value;
+                        totalMoneyEarned += c.value;
+                        collected = true;
+                        createCoinPopup(c.x, c.y, c.value, true);
+                        SoundManager.playCoin();
+
+                        // Combo Logic
+                        const now = Date.now();
+                        if (now - lastCoinCollectionTime < 1500) {
+                            coinCombo++;
+                            if (coinCombo > 1) {
+                                SoundManager.playCombo(coinCombo); // Pitch bend
+                                // Visual combo pop?
+                            }
+                        } else {
+                            coinCombo = 1;
+                        }
+                        lastCoinCollectionTime = now;
+
+                        coins.splice(i, 1);
+                        break; // Collect one per click? Or multi? Let's do one per tap per loop for precision
+                        // Actually for multi-touch, one per touch is fine.
+                    }
+                }
+                if (collected) return;
+
+                // 2. Attack Aliens
+                let attacked = false;
+                for (let i = aliens.length - 1; i >= 0; i--) {
+                    const a = aliens[i];
+                    const dx = x - a.x;
+                    const dy = y - a.y;
+                    if (Math.hypot(dx, dy) < a.size + 20) {
+                        a.health -= (weaponLevel === 1 ? 50 : 20); // Laser damage
+                        a.hitFlash = 1.0;
+                        attacked = true;
+                        SoundManager.playAlienHit(); // Fix: Use Manager instead of raw ctx
+
+                        if (a.health <= 0) {
+                            kills++;
+                            aliens.splice(i, 1);
+                            createExplosion(a.x, a.y);
+                        }
+                        break;
+                    }
+                }
+                if (attacked) return;
+
+                // 3. Drop Food
+                if (money >= CONFIG.FOOD_COST) {
+                    money -= CONFIG.FOOD_COST;
+                    food.push({
+                        id: Date.now() + Math.random(), // Unique ID for pulse animation
+                        x: x,
+                        y: y,
+                        type: foodLevel === 1 ? 'pellet' : 'pill',
+                        eaten: false
+                    });
+                    createClickRipple(x, y);
+                }
+            }
+
+            // SINGLETON INPUT HANDLER
+            // Prevent duplicate listeners by removing previous instance
+            if (window.handleGameInput) {
+                canvas.removeEventListener('pointerdown', window.handleGameInput);
+            }
+            if (window.handleTouchBlock) {
+                canvas.removeEventListener('touchmove', window.handleTouchBlock);
+            }
+
+            // Global Debounce State
+            window.lastInputTime = window.lastInputTime || 0;
+
+            // Define Handler Globally
+            window.handleGameInput = function (e) {
+                e.preventDefault(); // Stop emulation
+
+                const now = Date.now();
+                if (now - window.lastInputTime < 150) return; // Debounce
+                window.lastInputTime = now;
+
+                const rect = canvas.getBoundingClientRect();
+                handleInput(e.clientX - rect.left, e.clientY - rect.top);
+            };
+
+            window.handleTouchBlock = function (e) {
+                e.preventDefault();
+            };
+
+            // Attach Fresh Listeners
+            canvas.addEventListener('pointerdown', window.handleGameInput, { passive: false });
+            canvas.addEventListener('touchmove', window.handleTouchBlock, { passive: false });
+
+            // Note: handleInput function itself remains as defined above, handling the logic.
+            // But we remove the old local 'lastInputTime' check inside it to avoid confusion?
+            // Actually, handleInput had the debounce inside. We should check if we need to remove it there.
+            // The replace block below overwrites the listener lines, but handleInput is higher up.
+            // Let's modify handleInput too to be clean.
+
+            // 1.5 Update Snail
+            const floorY = CANVAS_HEIGHT - CONFIG.FLOOR_Y_OFFSET;
+            if (hasSnail) {
+                // Position snail on/in the floor (slightly below visible floor line for depth)
+                if (!snail) snail = { x: CANVAS_WIDTH / 2, y: floorY + 25, vx: 0 };
+                snail.y = floorY + 25; // Keep snail at proper floor level
+
+                // Find nearest coin on floor
+                let nearestCoin = null;
+                let minDist = 9999;
+
+                // Iterate coins to find target
+                for (let i = 0; i < coins.length; i++) {
+                    const c = coins[i];
+                    // Prioritize coins on floor, or falling near bottom
+                    if (c.y > floorY - 100) {
+                        const dist = Math.abs(c.x - snail.x);
+                        if (dist < minDist) {
+                            minDist = dist;
+                            nearestCoin = c;
+                        }
+                    }
+                }
+
+                if (nearestCoin) {
+                    if (nearestCoin.x > snail.x + 5) snail.vx = 1.0; // Snail speed
+                    else if (nearestCoin.x < snail.x - 5) snail.vx = -1.0;
+                    else snail.vx = 0; // Close enough
+
+                    // Snail Collect
+                    const distToCoin = Math.abs(nearestCoin.x - snail.x); // 1D distance since same Y approx
+                    // Check Y distance too in case coin is still falling
+                    const distY = Math.abs(nearestCoin.y - snail.y);
+
+                    if (distToCoin < 20 && distY < 30) {
+                        money += nearestCoin.value;
+                        totalMoneyEarned += nearestCoin.value;
+                        createCoinPopup(nearestCoin.x, nearestCoin.y, nearestCoin.value, false);
+
+                        // Pick up effect
+                        SoundManager.playCoin();
+
+                        // Mark for removal
+                        nearestCoin.collected = true;
+                    }
+                } else {
+                    // Idle movement? Or sleep.
+                    // Sleep if no coins
+                    if (Math.random() < 0.005) {
+                        snail.vx = (Math.random() - 0.5) * 0.5;
+                    }
+                    snail.vx *= 0.98; // Friction
+                }
+
+                snail.x += snail.vx;
+                snail.x = Math.max(30, Math.min(CANVAS_WIDTH - 30, snail.x));
+            }
+
+            // 2. Update Food & Remove Eaten
+            let foodIndex = 0;
+            for (let i = 0; i < food.length; i++) {
+                const f = food[i];
+                if (!f.eaten) {
+                    f.y += 2;
+
+                    // Bubble stream trail (Juice)
+                    if (Math.random() < 0.2) {
+                        particles.push({
+                            x: f.x + (Math.random() - 0.5) * 4,
+                            y: f.y,
+                            vx: (Math.random() - 0.5) * 0.5,
+                            vy: -0.5 - Math.random() * 0.5, // Float up
+                            life: 0.5 + Math.random() * 0.5,
+                            size: 2 + Math.random() * 2,
+                            color: 'rgba(255, 255, 255, 0.4)'
+                        });
+                    }
+
+                    if (f.y < CANVAS_HEIGHT - 10) {
+                        if (i !== foodIndex) food[foodIndex] = f;
+                        foodIndex++;
+                    }
+                }
+            }
+            food.length = foodIndex;
+
+            // 3. Update Coins & Floor Logic
+            let coinIndex = 0;
+            const floorLevel = CANVAS_HEIGHT - 80;
+
+            for (let i = 0; i < coins.length; i++) {
+                const c = coins[i];
+                if (c.collected) continue; // Skip collected
+
+                // Update spawn progress for bounce animation
+                if (typeof c.spawnProgress !== 'undefined' && c.spawnProgress < 1) {
+                    c.spawnProgress = Math.min(1, c.spawnProgress + 0.08);
+                }
+
+                // === ENHANCED: Fall Trail Particles ===
+                if (!c.onFloor && Math.random() < 0.3) {
+                    const tier = c.tier || 'gold';
+                    let trailColor;
+                    if (c.type === 'diamond') trailColor = '#00e5ff';
+                    else if (tier === 'silver') trailColor = '#e0e0e0';
+                    else if (tier === 'bronze') trailColor = '#cd7f32';
+                    else trailColor = '#ffd700';
+
+                    particles.push({
+                        x: c.x + (Math.random() - 0.5) * 10,
+                        y: c.y,
+                        vx: (Math.random() - 0.5) * 0.5,
+                        vy: -0.5 - Math.random() * 0.5, // Float up slightly
+                        life: 0.4 + Math.random() * 0.2,
+                        size: 1.5 + Math.random(),
+                        color: trailColor
+                    });
+                }
+
+                if (c.onFloor) {
+                    // Resting on floor
+                    c.lifeTime = (c.lifeTime || 3.0) - 0.016; // 3 seconds life
+
+                    // Juicy Disappearance: Blink then Burst
+                    if (c.lifeTime < 1.0) {
+                        // Blink/Shrink
+                        if ((c.lifeTime * 10) % 2 < 1) {
+                            c.alpha = 0.5;
+                        } else {
+                            c.alpha = 1.0;
+                        }
+                        // Also shrink slightly?
+                        // We can handle scale in Render.coin via property, but alpha blinking is good enough for alert.
+                    } else {
+                        c.alpha = 1.0;
+                    }
+
+                    if (c.lifeTime <= 0) {
+                        // Expire (Burst)
+                        SoundManager.playPop(); // Pop sound on disappear
+                        for (let j = 0; j < 6; j++) {
+                            coinParticles.push({
+                                x: c.x,
+                                y: c.y,
+                                vx: (Math.random() - 0.5) * 2,
+                                vy: (Math.random() - 1) * 2, // Upwards
+                                life: 0.5,
+                                size: 3 + Math.random() * 3,
+                                color: '#fff' // White sparkle
+                            });
+                        }
+
+                        continue; // Remove from list
+                    }
+                } else {
+                    // Falling
+                    c.y += c.vy;
+                    // DEPTH FIX: 
+                    // Calculate a dynamic baseline that is "inside" the floor area.
+                    // The floor starts around floorLevel (CANVAS_HEIGHT - 80).
+                    // We want coins to land slightly below this line (e.g., +20px) but varying.
+
+                    const depthVariance = ((c.id * 100) % 30); // 0 to 30px variance based on ID
+                    const baseline = floorLevel - 10 + 25 + depthVariance; // Land deeper: -10 + 25 = +15px minimum into floor
+
+                    if (c.y >= baseline) {
+                        c.y = baseline;
+                        c.onFloor = true;
+                        c.lifeTime = 4.0;
+                        c.alpha = 1.0;
+
+                        // === ENHANCED: Floor Splash Particles ===
+                        const tier = c.tier || 'gold';
+                        let splashColor;
+                        if (c.type === 'diamond') splashColor = '#00e5ff';
+                        else if (tier === 'silver') splashColor = '#e0e0e0';
+                        else if (tier === 'bronze') splashColor = '#cd7f32';
+                        else splashColor = '#ffd700';
+
+                        for (let j = 0; j < 4 + Math.random() * 3; j++) {
+                            particles.push({
+                                x: c.x,
+                                y: c.y,
+                                vx: (Math.random() - 0.5) * 3,
+                                vy: -Math.random() * 2 - 1, // Upward burst
+                                life: 0.3 + Math.random() * 0.2,
+                                size: 1.5 + Math.random() * 1.5,
+                                color: splashColor
+                            });
+                        }
+                    }
+                }
+
+                // Keep coin
+                if (i !== coinIndex) coins[coinIndex] = c;
+                coinIndex++;
+            }
+            coins.length = coinIndex;
+
+            // 4. Update Aliens & Eat Fish
+            let alienIndex = 0;
+            for (let i = 0; i < aliens.length; i++) {
+                const a = aliens[i];
+
+                // Decay hit flash effect
+                if (a.hitFlash && a.hitFlash > 0) {
+                    a.hitFlash = Math.max(0, a.hitFlash - 0.15);
+                }
+
+                // Move towards first alive fish
+                const target = fish.find(f => !f.dead);
+
+                if (target) {
+                    const dx = target.x - a.x;
+                    const dy = target.y - a.y;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist > 0) {
+                        a.x += (dx / dist) * 0.8;
+                        a.y += (dy / dist) * 0.8;
+                    }
+
+                    // Alien eats fish (Grid Check)
+                    const neighbors = gameGrid.retrieve(a);
+                    for (let j = 0; j < neighbors.length; j++) {
+                        const f = neighbors[j];
+                        // Ensure it's a fish (has id and type)
+                        if (!f.type || (f.type !== 'guppy' && f.type !== 'carnivore')) continue;
+
+                        if (f.dead) continue;
+                        const fDist = Math.sqrt((f.x - a.x) ** 2 + (f.y - a.y) ** 2);
+                        if (fDist <= 30) {
+                            f.dead = true;
+                            createFishDeathEffect(f.x, f.y, f.stage, 'eaten');
+                            // Trigger panic! Other fish saw this!
+                            panicUntil = Date.now() + 3000; // 3 seconds of panic
+                        }
+                    }
+                }
+
+                if (a.health > 0) {
+                    if (i !== alienIndex) aliens[alienIndex] = a;
+                    alienIndex++;
+                }
+            }
+            aliens.length = alienIndex;
+
+            // 5. Remove Dead Fish
+            let fishIndex = 0;
+            for (let i = 0; i < fish.length; i++) {
+                const f = fish[i];
+                if (!f.dead) {
+                    if (i !== fishIndex) fish[fishIndex] = f;
+                    fishIndex++;
+                }
+            }
+            fish.length = fishIndex;
+
+            // Spawn aliens with difficulty scaling (now with warning system)
+            waveTime++;
+            const currentTime = Date.now();
+            const timeSinceLastAlien = currentTime - lastAlienSpawn;
+            const gameMinutes = (currentTime - gameStartTime) / 60000; // Minutes since game start
+
+            // Difficulty scaling: spawn chance increases, min time between decreases
+            const scaledSpawnChance = Math.min(
+                CONFIG.ALIEN.SPAWN_CHANCE_MAX,
+                CONFIG.ALIEN.SPAWN_CHANCE_BASE + (gameMinutes * CONFIG.ALIEN.SPAWN_CHANCE_INCREASE)
+            );
+            const scaledMinTime = Math.max(
+                CONFIG.ALIEN.MIN_TIME_FLOOR,
+                CONFIG.ALIEN.MIN_TIME_BETWEEN - (gameMinutes * CONFIG.ALIEN.MIN_TIME_DECREASE)
+            );
+            const initialDelay = CONFIG.ALIEN.INITIAL_DELAY;
+
+            // Queue alien spawn with warning
+            if (waveTime > initialDelay && timeSinceLastAlien > scaledMinTime && Math.random() < scaledSpawnChance) {
+                const spawnX = Math.random() < 0.5 ? 0 : CANVAS_WIDTH;
+                const spawnY = Math.random() * (CANVAS_HEIGHT - 100) + CONFIG.UI_TOP_MARGIN;
+
+                // Add warning (will spawn alien after delay)
+                alienWarnings.push({
+                    x: spawnX,
+                    y: spawnY,
+                    startTime: currentTime,
+                    duration: 1500 // 1.5 second warning
+                });
+                lastAlienSpawn = currentTime;
+            }
+
+            // Process warnings and spawn aliens
+            for (let i = alienWarnings.length - 1; i >= 0; i--) {
+                const warning = alienWarnings[i];
+                const elapsed = currentTime - warning.startTime;
+
+                if (elapsed >= warning.duration) {
+                    // Spawn the alien
+                    aliens.push({
+                        id: currentTime + i,
+                        x: warning.x,
+                        y: warning.y,
+                        size: 80, // Fix Hitbox
+                        health: CONFIG.ALIEN.HEALTH
+                    });
+                    SoundManager.playSpawn();
+                    alienWarnings.splice(i, 1);
+                }
+            }
+
+            // Check game over
+            if (fish.length === 0 && eggPieces < 3) {
+                // Removed money check. If you have 0 fish, it's game over.
+                // This is clearer for the user.
+                // Wait, if they have money they can buy a guppy. 
+                // But typically if you lose all assets, it's game over.
+                // Let's add a "Continue ($100)" button? No, let's just make it strict for now as requested.
+
+                // Exception: If they explicitly have enough money to recover, maybe we show a warning?
+                // But the user complained they didn't see it.
+                // So let's show it if fish == 0.
+
+                gameState = 'gameover';
+                gameOverTitle.innerText = "Game Over!";
+                gameOverTitle.style.color = "#ff6b6b";
+
+                let statsHtml = `
+                    <div class="stat-grid">
+                        <div class="stat-card">
+                             <i class="fas fa-skull-crossbones fa-2x" style="color: #ff6b6b;"></i>
+                             <div class="stat-value" style="color: #ff6b6b;">${kills}</div>
+                             <div class="stat-name">Monsters Killed</div>
+                        </div>
+                        <div class="stat-card">
+                             <i class="fas fa-coins fa-2x" style="color: #ffd700;"></i>
+                             <div class="stat-value" style="color: #ffd700;">$${totalMoneyEarned}</div>
+                             <div class="stat-name">Money Earned</div>
+                        </div>
+                    </div>
+                `;
+
+                gameOverText.innerHTML = `
+                    <p style="font-size: 18px; color: #eceff1; margin-bottom: 25px; opacity: 0.8;">The darkness has taken over...</p>
+                    ${statsHtml}
+                `;
+                gameOverDiv.style.display = 'flex'; // FLEX IS IMPORTANT FOR CENTERING
+            }
+
+            // Check Victory
+            if (eggPieces >= 3) {
+                gameState = 'won';
+                gameOverTitle.innerText = "LEVEL COMPLETE!";
+                gameOverTitle.style.color = "#ffd700";
+
+                let statsHtml = `
+                    <div class="stat-grid">
+                        <div class="stat-card">
+                             <i class="fas fa-skull-crossbones fa-2x" style="color: #ff6b6b;"></i>
+                             <div class="stat-value" style="color: #ff6b6b;">${kills}</div>
+                             <div class="stat-name">Monsters Defeated</div>
+                        </div>
+                        <div class="stat-card">
+                             <i class="fas fa-coins fa-2x" style="color: #ffd700;"></i>
+                             <div class="stat-value" style="color: #ffd700;">$${totalMoneyEarned}</div>
+                             <div class="stat-name">Money Earned</div>
+                        </div>
+                    </div>
+                `;
+
+                gameOverText.innerHTML = `
+                    <p style="font-size: 18px; color: #eceff1; margin-bottom: 25px; opacity: 0.8;">You have restored balance to the ocean!</p>
+                    ${statsHtml}
+                `;
+                // Hide Play Again button or change text?
+                restartButton.innerText = "Next Level (Reset)";
+                gameOverDiv.style.display = 'flex';
+            }
+
+            // Update shop buttons
+            SHOP_ITEMS.forEach(item => {
+                const btn = document.getElementById(`btn-${item.id}`);
+                if (btn) {
+                    if (item.locked) {
+                        btn.disabled = true;
+                    } else if (item.id === 'food' && foodLevel >= 3) {
+                        btn.disabled = true;
+                    } else if (item.id === 'weapon' && weaponLevel >= 1) {
+                        btn.disabled = true;
+                    } else if (item.id === 'egg' && eggPieces >= 3) {
+                        btn.disabled = true;
+                    } else {
+                        btn.disabled = money < item.price;
+                    }
+                }
+            });
+        }
+
+        function gameLoop(timestamp) {
+            // Calculate delta time for frame-rate independent updates
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const deltaTime = Math.min((timestamp - lastTimestamp) / 1000, 0.1) || 0.016; // Default to 60fps if NaN/0
+            lastTimestamp = timestamp;
+
+            updateGame(deltaTime);
+            drawGame();
+            updateHUD();
+            renderShopIcons(); // Animate shop icons
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Mouse move handler for cursor states
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            let newCursor = 'default';
+
+            // Check if over a coin
+            for (let i = 0; i < coins.length; i++) {
+                const c = coins[i];
+                const dist = Math.sqrt((c.x - x) ** 2 + (c.y - y) ** 2);
+                if (dist < 40) {
+                    newCursor = 'pointer';
+                    break;
+                }
+            }
+
+            // Check if over an alien (crosshair if weapon equipped, pointer otherwise)
+            if (newCursor === 'default') {
+                for (let i = 0; i < aliens.length; i++) {
+                    const a = aliens[i];
+                    const dist = Math.sqrt((a.x - x) ** 2 + (a.y - y) ** 2);
+                    if (dist < 40) {
+                        newCursor = 'crosshair'; // Always crosshair over aliens
+                        break;
+                    }
+                }
+            }
+
+            // Update cursor class if changed
+            if (newCursor !== currentCursor) {
+                canvas.classList.remove('cursor-pointer', 'cursor-crosshair');
+                if (newCursor !== 'default') {
+                    canvas.classList.add(`cursor-${newCursor}`);
+                }
+                currentCursor = newCursor;
+            }
+        });
+
+        function unlockShopItems() {
+            SHOP_ITEMS.forEach(item => {
+                if (!item.locked) return;
+
+                if (item.id === 'carnivore') {
+                    // Unlock Carnivore: Need 2 Guppies + some money earned
+                    if (fish.filter(f => f.type === 'guppy').length >= 2 && totalMoneyEarned >= 500) {
+                        item.locked = false;
+                    }
+                }
+
+                if (item.id === 'snail') {
+                    // Unlock Snail: Need substantial money flow
+                    if (totalMoneyEarned >= 2000) {
+                        item.locked = false;
+                    }
+                }
+
+                if (item.id === 'weapon') {
+                    // Unlock Laser: Need to have killed some aliens
+                    if (kills >= 1 && totalMoneyEarned >= 3000) {
+                        if (weaponLevel < 1) item.locked = false;
+                    }
+                }
+
+                if (item.id === 'egg') {
+                    // Unlock Egg: Available if you are rich enough to consider ending
+                    if (money >= 3000 || totalMoneyEarned >= 5000) {
+                        item.locked = false;
+                    }
+                }
+            });
+
+            // Re-render buttons if state changes? 
+            // Better to just update Visuals in updateShopText to reflect Locked/Unlocked
+            // But we need to make sure the button knows it's locked.
+            // Our button click handler checks `item.locked`.
+
+            // NOTE: The UI needs to visually update "LOCKED" state. 
+            // Currently initShop renders based on initial locked state. 
+            // We should update class/text in updateShopText.
+        }
+        function initShop() {
+            shopContainer.innerHTML = '';
+            SHOP_ITEMS.forEach(item => {
+                const btn = document.createElement('button');
+                btn.id = `btn-${item.id}`;
+                btn.className = 'shop-btn';
+
+                // Create Canvas for Icon
+                const canvas = document.createElement('canvas');
+                canvas.width = 60;
+                canvas.height = 40;
+                canvas.className = 'shop-icon-canvas';
+                // Store context for rendering loop
+                item.canvas = canvas;
+                item.ctx = canvas.getContext('2d');
+
+                const priceDiv = document.createElement('div');
+                priceDiv.className = 'shop-price';
+                priceDiv.innerText = item.locked ? "LOCKED" : `$${item.price}`;
+
+                // Tooltip div removed (Now using Global Tooltip)
+
+                btn.appendChild(canvas);
+                btn.appendChild(priceDiv);
+
+                // Locked state handled in Render loop
+                if (item.locked) {
+                    btn.disabled = true;
+                } else {
+                    btn.disabled = false;
+                }
+
+                // DESKTOP HOVER
+                btn.addEventListener('mouseenter', () => showTooltip(item, btn));
+                btn.addEventListener('mouseleave', () => hideTooltip());
+
+                btn.addEventListener('click', (e) => {
+                    // Purchase Logic
+                    if (money >= item.price && !item.locked) {
+                        money -= item.price;
+                        handleShopPurchase(item);
+                        // Button recoil animation
+                        btn.style.transform = 'scale(0.9)';
+                        setTimeout(() => btn.style.transform = '', 100);
+                        SoundManager.playCoin();
+                    }
+                });
+
+                // MOBILE LONG PRESS LOGIC
+                let longPressTimer;
+                let isLongPress = false;
+                let startX, startY;
+
+                btn.addEventListener('touchstart', (e) => {
+                    isLongPress = false;
+                    startX = e.touches[0].clientX;
+                    startY = e.touches[0].clientY;
+
+                    // Start Timer (500ms)
+                    longPressTimer = setTimeout(() => {
+                        isLongPress = true;
+                        showTooltip(item, btn);
+                        // Optional: Small vibration/feedback?
+                        if (navigator.vibrate) navigator.vibrate(50);
+                    }, 500);
+                }, { passive: true });
+
+                btn.addEventListener('touchmove', (e) => {
+                    // Cancel if moved significantly (scrolling)
+                    const x = e.touches[0].clientX;
+                    const y = e.touches[0].clientY;
+                    if (Math.hypot(x - startX, y - startY) > 10) {
+                        clearTimeout(longPressTimer);
+                    }
+                }, { passive: true });
+
+                btn.addEventListener('touchend', (e) => {
+                    clearTimeout(longPressTimer);
+
+                    if (isLongPress) {
+                        hideTooltip();
+                        e.preventDefault(); // Stop 'click'
+                        e.stopPropagation();
+                    }
+                });
+
+                shopContainer.appendChild(btn);
+            });
+        }
+
+        function handleShopPurchase(item) {
+            if (item.id === 'guppy') {
+                fish.push({
+                    id: Date.now(),
+                    x: 200 + Math.random() * (CANVAS_WIDTH - 400),
+                    y: 150 + Math.random() * (CANVAS_HEIGHT - 350),
+                    vx: Math.random() > 0.5 ? 1 : -1,
+                    hungry: 0,
+                    stage: 1,
+                    growthProgress: 0,
+                    type: 'guppy'
+                });
+            } else if (item.id === 'carnivore') {
+                fish.push({
+                    id: Date.now(),
+                    x: 200 + Math.random() * (CANVAS_WIDTH - 400),
+                    y: 150 + Math.random() * (CANVAS_HEIGHT - 350),
+                    vx: Math.random() > 0.5 ? 1 : -1,
+                    hungry: 0,
+                    stage: 1,
+                    growthProgress: 0,
+                    type: 'carnivore'
+                });
+            } else if (item.id === 'food') {
+                if (foodLevel < 3) {
+                    foodLevel++;
+                    // Visual feedback
+                    createCoinPopup(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2, "UPGRADE!", false);
+
+                    // Update shop text
+                    updateShopText();
+                }
+            } else if (item.id === 'weapon') {
+                weaponLevel = 1;
+                createCoinPopup(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2, "LASER GUN!", false);
+                updateShopText();
+            } else if (item.id === 'egg') {
+                eggPieces++;
+                createCoinPopup(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2, `EGG PIECE ${eggPieces}/3`, false);
+                if (eggPieces >= 3) {
+                    SoundManager.playWin();
+                }
+                updateShopText();
+            } else if (item.id === 'snail') {
+                hasSnail = true;
+                // Position snail on/in the floor area where coins land (creates depth illusion)
+                const floorLevel = CANVAS_HEIGHT - CONFIG.FLOOR_Y_OFFSET;
+                snail = { x: CANVAS_WIDTH / 2, y: floorLevel + 25, vx: 0 };
+                createCoinPopup(CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2, "SNAIL!", false);
+                updateShopText();
+            }
+        }
+
+        // Global Tooltip Helper
+        function showTooltip(item, btn) {
+            const tooltip = document.getElementById('globalTooltip');
+            if (!tooltip) return;
+
+            // Content
+            tooltip.innerHTML = `
+                <strong>${item.name}</strong><br>
+                ${item.description}<br>
+                ${item.locked ? `<span style="color:#ff6b6b">${item.unlockHint}</span>` : `<span style="color: #ffd700">Cost: $${item.price}</span>`}
+            `;
+
+            // Food/Weapon special checks (since data is dynamic)
+            if (item.id === 'food' && foodLevel >= 3) {
+                tooltip.innerHTML = `<strong>${item.name}</strong><br>Max Level Reached`;
+            }
+            if (item.id === 'weapon' && weaponLevel >= 1) {
+                tooltip.innerHTML = `<strong>${item.name}</strong><br>MAX WEAPON (Laser)`;
+            }
+            if (item.id === 'egg' && eggPieces >= 3) {
+                tooltip.innerHTML = `<strong>${item.name}</strong><br>Level Complete!`;
+            } else if (item.id === 'egg') {
+                // Update dynamic egg price/count in tooltip
+                const nextEgg = eggPieces + 1;
+                const nextPrice = CONFIG.ITEMS.EGG_PRICES[eggPieces] || 0;
+                tooltip.innerHTML = `
+                    <strong>${item.name}</strong><br>
+                    Piece ${nextEgg}/3<br>
+                    <span style="color: #ffd700">Cost: $${nextPrice}</span>
+                 `;
+            }
+
+
+            // Position
+            const rect = btn.getBoundingClientRect();
+            tooltip.style.top = (rect.bottom + 10) + 'px';
+            tooltip.style.left = (rect.left + rect.width / 2) + 'px';
+
+            tooltip.classList.add('show');
+        }
+
+        function hideTooltip() {
+            const tooltip = document.getElementById('globalTooltip');
+            if (tooltip) tooltip.classList.remove('show');
+        }
+
+        function updateShopText() {
+            // Updated to reflect button states (disabled/enabled) and prices ONLY
+            // Tooltip content is now generated on-the-fly in showTooltip()
+
+            SHOP_ITEMS.forEach(item => {
+                const btn = document.getElementById(`btn-${item.id}`);
+                if (!btn) return;
+
+                const priceDiv = btn.querySelector('.shop-price');
+
+                // Update locked state visually
+                if (item.locked) {
+                    if (priceDiv) priceDiv.innerText = "LOCKED";
+                    btn.disabled = true;
+                } else {
+                    // Item is unlocked
+                    if (priceDiv && priceDiv.innerText === "LOCKED") {
+                        priceDiv.innerText = `$${item.price}`;
+                    }
+                    if (item.id === 'egg') {
+                        const nextPrice = CONFIG.ITEMS.EGG_PRICES[eggPieces] || 0;
+                        if (priceDiv && eggPieces < 3) priceDiv.innerText = `$${nextPrice}`;
+                    }
+
+                    btn.disabled = false;
+                }
+            });
+
+            // Special Case Updates (Maxed out items)
+            if (foodLevel >= 3) {
+                const b = document.getElementById('btn-food');
+                if (b) {
+                    b.disabled = true;
+                    b.querySelector('.shop-price').innerText = "MAX";
+                }
+            }
+            if (weaponLevel >= 1) {
+                const b = document.getElementById('btn-weapon');
+                if (b) {
+                    b.disabled = true;
+                    b.querySelector('.shop-price').innerText = "OWNED";
+                }
+            }
+            if (hasSnail) {
+                const b = document.getElementById('btn-snail');
+                if (b) {
+                    b.disabled = true;
+                    b.querySelector('.shop-price').innerText = "OWNED";
+                }
+            }
+            if (eggPieces >= 3) {
+                const b = document.getElementById('btn-egg');
+                if (b) {
+                    b.disabled = true;
+                    b.querySelector('.shop-price').innerText = "DONE";
+                }
+            }
+        }
+
+
+        initShop();
+
+        restartButton.addEventListener('click', () => {
+            location.reload();
+        });
+
+        // Hide scroll cue on scroll
+        const shopCont = document.getElementById('shopContainer');
+        const scrollCue = document.getElementById('scrollCue');
+        if (shopCont && scrollCue) {
+            shopCont.addEventListener('scroll', () => {
+                scrollCue.style.display = 'none';
+            }, { once: true }); // Remove listener after first trigger
+        }
+
+        // Start game
+        gameLoop();
+        function renderShopIcons() {
+            SHOP_ITEMS.forEach(item => {
+                const ctx = item.ctx;
+                if (!ctx) return;
+
+                const w = item.canvas.width;
+                const h = item.canvas.height;
+                const time = Date.now() / 1000;
+
+                ctx.clearRect(0, 0, w, h);
+
+                ctx.save();
+                ctx.translate(w / 2, h / 2);
+
+                // Dim locked items
+                if (item.locked) {
+                    ctx.globalAlpha = 0.5;
+                }
+
+                if (item.id === 'guppy') {
+                    // Swimming animation
+                    const swimY = Math.sin(time * 3) * 5;
+                    Render.fish(ctx, { x: 0, y: swimY, type: 'guppy', stage: 1, vx: 1, id: 0 }, time * 5);
+                } else if (item.id === 'carnivore') {
+                    const swimY = Math.sin(time * 2) * 5;
+                    Render.fish(ctx, { x: 0, y: swimY, type: 'carnivore', stage: 1, vx: 1, id: 0 }, time * 5);
+                } else if (item.id === 'food') {
+                    // Draw Food Can
+                    ctx.fillStyle = '#cfd8dc'; // Grey can
+                    ctx.fillRect(-10, -10, 20, 20);
+                    // Label
+                    ctx.fillStyle = '#4caf50'; // Green label
+                    ctx.fillRect(-10, -4, 20, 8);
+                    // Lid
+                    ctx.fillStyle = '#b0bec5';
+                    ctx.fillRect(-12, -12, 24, 4);
+                    // Level Text
+                    ctx.fillStyle = '#fff';
+                    ctx.font = 'bold 8px Arial';
+                    ctx.fillText(`LVL ${foodLevel + 1}`, -8, 3);
+                } else if (item.id === 'snail') {
+                    // Draw Snail
+                    ctx.fillStyle = '#ffcc80'; // Lighter shell
+                    ctx.beginPath();
+                    // Shell spiral
+                    ctx.arc(0, -2, 10, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = '#e65100';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(0, -2, 7, 0, Math.PI * 2); // Inner spiral
+                    ctx.stroke();
+
+                    // Body
+                    ctx.fillStyle = '#a1887f';
+                    ctx.beginPath();
+                    ctx.ellipse(0, 8, 14, 4, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                    // Eyes
+                    ctx.strokeStyle = '#a1887f';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(-8, 5); ctx.lineTo(-12, -5);
+                    ctx.moveTo(8, 5); ctx.lineTo(12, -5);
+                    ctx.stroke();
+
+                } else if (item.id === 'weapon') {
+                    // Draw Sci-Fi Laser Gun
+                    ctx.fillStyle = '#37474f'; // Dark Grip
+                    ctx.fillRect(-8, 2, 6, 8); // Handle
+
+                    ctx.fillStyle = '#0288d1'; // Blue Body
+                    ctx.beginPath();
+                    ctx.roundRect(-12, -8, 24, 10, 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#ef5350'; // Red Barrel Tip
+                    ctx.fillRect(12, -4, 4, 2);
+
+                    // Energy coil
+                    ctx.fillStyle = '#80d8ff';
+                    ctx.fillRect(-5, -6, 10, 6);
+                } else if (item.id === 'egg') {
+                    // EGG PIECES - DISTINCT VISUALS
+                    const nextEgg = eggPieces + 1;
+
+                    ctx.fillStyle = '#fff59d';
+                    ctx.strokeStyle = '#fbc02d';
+                    ctx.lineWidth = 2;
+
+                    // Draw Egg Container outline (ghost)
+                    ctx.save();
+                    ctx.globalAlpha = 0.2;
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, 12, 16, 0, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+
+                    // Draw Actual Piece
+                    ctx.beginPath();
+                    if (nextEgg === 1) {
+                        // Piece 1: Just the bottom Cup (approx 1/3)
+                        // Arc from angular range
+                        ctx.arc(0, 0, 12, 0.2 * Math.PI, 0.8 * Math.PI, false);
+                        ctx.fill();
+                        ctx.stroke();
+                    } else if (nextEgg === 2) {
+                        // Piece 2: 2/3rds (clearly broken top)
+                        ctx.arc(0, 0, 12, -0.2 * Math.PI, 1.2 * Math.PI, false);
+                        ctx.lineTo(8, -10); // Zigzag top
+                        ctx.lineTo(0, -4);
+                        ctx.lineTo(-8, -10);
+                        ctx.closePath();
+                        ctx.fill();
+                        ctx.stroke();
+                    } else {
+                        // Piece 3: Full Egg
+                        ctx.ellipse(0, 0, 12, 16, 0, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.stroke();
+                        // Shine
+                        ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+                        ctx.beginPath();
+                        ctx.ellipse(-4, -4, 3, 6, -0.5, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+
+                // Draw Lock if locked
+                if (item.locked) {
+                    ctx.save();
+                    ctx.translate(10, 10); // Offset lock
+                    // We can just draw a key icon or simple shape
+                    ctx.fillStyle = '#f57f17';
+                    ctx.fillRect(-6, -6, 12, 10);
+                    ctx.fillStyle = '#3e2723';
+                    ctx.beginPath();
+                    ctx.arc(0, -3, 2, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                ctx.restore();
+            });
+        }
+    </script>
+</body>
+
+</html>
